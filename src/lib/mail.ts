@@ -178,7 +178,7 @@ export async function sendDeclineEmail(hostEmail: string, participantName: strin
 }
 
 export async function sendResetPasswordEmail(toEmail: string, token: string) {
-  const resetUrl = `${process.env.NEXT_PUBLIC_BASE_URL}/reset-password/${token}`;
+  const resetUrl = `${process.env.NEXT_PUBLIC_BASE_URL}/forgot-password/create-password?token=${token}`;
   const content = `
     <div style="text-align:center;margin-bottom:32px;">
       <div style="font-size:56px;margin-bottom:12px;">🔐</div>

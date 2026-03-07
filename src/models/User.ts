@@ -8,7 +8,9 @@ const UserSchema = new mongoose.Schema(
     password: { type: String }, // hashed, null for Google OAuth users
     provider: { type: String, default: "credentials" }, // "credentials" | "google"
     image:    { type: String, default: "" }, // profile image URL
-    penaltyUntil: { type: Date, default: null }, // booking penalty expiry (null = no penalty)
+    penaltyUntil:     { type: Date,   default: null }, // booking penalty expiry (null = no penalty)
+    resetToken:       { type: String, default: null },
+    resetTokenExpiry: { type: Date,   default: null },
   },
   { timestamps: true }
 );
