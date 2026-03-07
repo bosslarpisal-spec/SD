@@ -22,12 +22,23 @@ export const authOptions: NextAuthOptions = {
 
         await connectDB();
         const user = await User.findOne({ email: credentials.email });
-        if (!user || !user.password) return null;
+
+        if (!user) return null;
+
+        // Google-only account — no password stored
+        if (!user.password) {
+          throw new Error("This account was created with Google. Please use Sign In with Google.");
+        }
 
         const valid = await bcrypt.compare(credentials.password, user.password);
         if (!valid) return null;
 
-        return { id: user._id.toString(), name: user.name, email: user.email, image: user.image ?? "" };
+        return {
+          id:    user._id.toString(),
+          name:  user.name,
+          email: user.email,
+          image: user.image ?? "",
+        };
       },
     }),
   ],
@@ -39,8 +50,8 @@ export const authOptions: NextAuthOptions = {
         const existing = await User.findOne({ email: user.email });
         if (!existing) {
           await User.create({
-            name: user.name,
-            email: user.email,
+            name:     user.name,
+            email:    user.email,
             provider: "google",
           });
         }
@@ -51,14 +62,13 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, user, trigger, session: updateData }) {
       // Handle session updates (e.g. after profile save)
       if (trigger === "update" && updateData) {
-        if (updateData.name)  token.name  = updateData.name;
+        if (updateData.name)              token.name  = updateData.name;
         if (updateData.image !== undefined) token.image = updateData.image;
       }
       if (user) {
         token.id    = user.id;
         token.name  = user.name;
         token.email = user.email;
-        // image comes from Google provider or from DB for credentials
         token.image = (user as any).image ?? token.image ?? "";
       }
       return token;

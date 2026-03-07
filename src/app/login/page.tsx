@@ -24,7 +24,12 @@ export default function LoginPage() {
 
     setLoading(false);
     if (res?.error) {
-      setError("Invalid email or password");
+      // NextAuth passes the thrown Error message through res.error
+      if (res.error.includes("Google")) {
+        setError("This account was created with Google. Please use Sign In with Google below.");
+      } else {
+        setError("Invalid email or password.");
+      }
     } else {
       router.push("/home");
     }
