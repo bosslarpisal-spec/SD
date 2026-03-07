@@ -90,6 +90,14 @@ const INVITEE_STYLES: Record<string, string> = {
   pending: "bg-white/10 text-white/50",
 };
 
+// Compute display status: "confirmed" → "active" once start time passes (Bangkok UTC+7)
+function getDisplayStatus(r: Reservation): string {
+  if (r.status !== "confirmed") return r.status;
+  const startMs = Date.parse(`${r.date}T${r.startTime}:00+07:00`);
+  if (!isNaN(startMs) && Date.now() >= startMs) return "active";
+  return "confirmed";
+}
+
 // Parse end time from a reservation into a timestamp
 function getEndTimestamp(r: Reservation): number | null {
   let endTimeStr = r.endTime;
@@ -456,6 +464,12 @@ export default function MyReservationPage() {
 
   if (status === "loading") return null;
 
+  const cancelRes = cancelTarget ? safeList.find(r => r._id === cancelTarget.id) : null;
+  const cancelStartMs = cancelRes
+    ? Date.parse(`${cancelRes.date}T${cancelRes.startTime}:00+07:00`)
+    : NaN;
+  const cancelWithinFourHours = !isNaN(cancelStartMs) && (cancelStartMs - Date.now()) < 4 * 60 * 60 * 1000;
+
   return (
     <PageBackground>
       <Navbar />
@@ -476,15 +490,15 @@ export default function MyReservationPage() {
                 The reservation will be removed in 15 minutes.
               </span>
             </p>
-            {cancelTarget.status === "completed" && (
+            {cancelWithinFourHours && (
               <div className="bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3 mb-4 text-left">
                 <p className="text-xs font-bold text-red-400">
                   <AlertTriangle size={12} className="inline mr-1" /> 24-Hour
                   Booking Penalty
                 </p>
                 <p className="text-xs text-red-400/70 mt-1">
-                  Cancelling a confirmed reservation will suspend your booking
-                  privileges for 24 hours.
+                  Cancelling within 4 hours of your booking will suspend your
+                  booking privileges for 24 hours.
                 </p>
               </div>
             )}
@@ -577,6 +591,7 @@ export default function MyReservationPage() {
                 const isHost = !r.role || r.role === "host";
                 const accepted = confirmedCount(r);
                 const sportsDone = isSportsConfirmed(r);
+                const displayStatus = getDisplayStatus(r);
                 const isActive =
                   r.status === "upcoming" || r.status === "active";
 
@@ -604,11 +619,11 @@ export default function MyReservationPage() {
 
                           <span
                             className={`text-[0.7rem] font-bold px-2 py-0.5 rounded-full capitalize ${
-                              STATUS_STYLES[r.status] ??
+                              STATUS_STYLES[displayStatus] ??
                               "bg-white/10 text-white/50"
                             }`}
                           >
-                            {r.status}
+                            {displayStatus}
                           </span>
 
                           {r.role === "host" && (
@@ -715,7 +730,8 @@ export default function MyReservationPage() {
                           {(r._id || r.id || "").slice(-8).toUpperCase()}
                         </span>
 
-                        {(isActive || r.status === "completed" || r.status === "confirmed") &&
+                        {(r.status === "confirmed" || r.status === "upcoming") &&
+                          displayStatus !== "active" &&
                           isHost && (
                             <button
                               onClick={() =>

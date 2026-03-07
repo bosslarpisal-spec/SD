@@ -164,6 +164,16 @@ export async function POST(req: Request) {
 
   try {
     await connectDB();
+
+    // Block users under a cancellation penalty
+    const penaltyUser = await User.findOne({ email: session.user.email });
+    if (penaltyUser?.penaltyUntil && new Date(penaltyUser.penaltyUntil) > new Date()) {
+      return NextResponse.json(
+        { error: "penalty", penaltyUntil: penaltyUser.penaltyUntil },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
 
     const startH = parseInt(body.startTime?.split(":")[0] ?? "0", 10);
