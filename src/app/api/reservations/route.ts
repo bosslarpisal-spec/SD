@@ -28,20 +28,19 @@ export async function GET(req: Request) {
       cancelledAt: { $lte: new Date(now.getTime() - FIFTEEN_MIN) },
     });
 
-    // ✅ Auto-delete expired canteen/coworking completed reservations
-    const completedNonSports = await Reservation.find({
+    // ✅ Auto-delete all completed reservations after end time passes
+    const completedReservations = await Reservation.find({
       userEmail,
-      facilityType: { $in: ["coworking", "canteen"] },
       status: "completed",
     });
-    const expiredNonSportIds = completedNonSports
+    const expiredCompletedIds = completedReservations
       .filter((r) => {
         const endMs = Date.parse(`${r.date}T${r.endTime}:00+07:00`);
         return !isNaN(endMs) && now.getTime() >= endMs;
       })
       .map((r) => r._id);
-    if (expiredNonSportIds.length > 0) {
-      await Reservation.deleteMany({ _id: { $in: expiredNonSportIds } });
+    if (expiredCompletedIds.length > 0) {
+      await Reservation.deleteMany({ _id: { $in: expiredCompletedIds } });
     }
 
     // ✅ Auto-cancel sports with unmet threshold after countdown expires
