@@ -630,9 +630,9 @@ export default function MyReservationPage() {
                                   Invited Participants
                                 </p>
                                 <div className="flex flex-wrap gap-2">
-                                  {r.invitationDetails!.map((inv, i) => (
+                                  {r.invitationDetails!.map((inv) => (
                                     <div
-                                      key={i}
+                                      key={inv.email}
                                       className="px-3 py-1 bg-white/[0.04] rounded-lg text-[10px] font-bold border border-white/[0.07] flex items-center gap-2"
                                     >
                                       <span className="text-white/60">

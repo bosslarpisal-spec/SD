@@ -1,7 +1,7 @@
 // src/app/invitation/page.tsx
 "use client";
 import { useEffect, useState, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import {
   Check, X, Clock,
   Target, Globe, Feather, Disc, Dumbbell, Users, UtensilsCrossed, Waves, Award,
@@ -28,6 +28,7 @@ function getSportIcon(name: string): LucideIcon {
 }
 
 function InvitationPageInner() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const invitationId = searchParams.get("id");
   const [status, setStatus] = useState<"pending" | "accepted" | "declined" | "expired" | "loading">("loading");
@@ -180,7 +181,7 @@ function InvitationPageInner() {
               <h2 className="text-2xl font-black text-white mb-2">You're in!</h2>
               <p className="text-white/60 text-sm">You've accepted the invitation. See you on the court!</p>
               <button
-                onClick={() => window.location.href = '/'}
+                onClick={() => router.push('/')}
                 className="mt-6 inline-block px-6 py-3 bg-[#FF7B00] text-black font-black rounded-xl hover:bg-[#e06f00] transition-all"
               >
                 Back to Home →
@@ -196,7 +197,7 @@ function InvitationPageInner() {
               <h2 className="text-2xl font-black text-white mb-2">Invitation declined</h2>
               <p className="text-white/60 text-sm">You've declined the invitation. Maybe next time!</p>
               <button
-                onClick={() => window.location.href = '/'}
+                onClick={() => router.push('/')}
                 className="mt-6 inline-block px-6 py-3 bg-[#FF7B00] text-black font-black rounded-xl hover:bg-[#e06f00] transition-all"
               >
                 Back to Home →
@@ -212,7 +213,7 @@ function InvitationPageInner() {
               <h2 className="text-2xl font-black text-white mb-2">Invitation expired</h2>
               <p className="text-white/60 text-sm">This invitation is no longer valid or has already been responded to.</p>
               <button
-                onClick={() => window.location.href = '/'}
+                onClick={() => router.push('/')}
                 className="mt-6 inline-block px-6 py-3 bg-[#FF7B00] text-black font-black rounded-xl hover:bg-[#e06f00] transition-all"
               >
                 Back to Home →

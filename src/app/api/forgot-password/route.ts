@@ -8,7 +8,6 @@ export async function POST(req: Request) {
   try {
     await connectDB();
     const { email } = await req.json();
-    console.log("Checking email:", email); // Look for this in terminal
 
     const resetToken = crypto.randomBytes(32).toString("hex");
     const resetTokenExpiry = new Date(Date.now() + 3600000); 
@@ -26,11 +25,9 @@ export async function POST(req: Request) {
     );
 
     if (!user) {
-      console.log("User not found in DB");
       return NextResponse.json({ message: "Email not found" }, { status: 404 });
     }
 
-    console.log("Token saved successfully in MongoDB");
     await sendResetPasswordEmail(user.email, resetToken);
 
     return NextResponse.json({ message: "Reset link sent!" });

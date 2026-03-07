@@ -12,7 +12,6 @@ export async function POST(req: Request) {
   try {
     await connectDB();
     const body = await req.json();
-    console.log("📩 INVITE BODY RECEIVED:", body);
     const { email, reservationId } = body;
 
     if (!email || !reservationId) {
@@ -72,7 +71,6 @@ export async function POST(req: Request) {
         reservationDate,
         reservationTimeSlot
       );
-      console.log(`✅ Invitation email sent to ${email}`);
     } catch (emailError) {
       console.error("❌ Email failed but invite was created:", emailError);
     }

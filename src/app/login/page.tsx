@@ -22,13 +22,14 @@ export default function LoginPage() {
 
     const res = await signIn("credentials", { email, password, redirect: false });
 
-    setLoading(false);
     if (res?.error) {
+      setLoading(false);
       setError(
         "Invalid email or password. If you signed up with Google, go to Sign Up and register with the same email to set a password."
       );
     } else {
       router.push("/home");
+      // keep loading=true so spinner stays until page transitions
     }
   };
 

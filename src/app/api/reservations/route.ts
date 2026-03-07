@@ -34,11 +34,14 @@ export async function GET(req: Request) {
       facilityType: { $in: ["coworking", "canteen"] },
       status: "completed",
     });
-    for (const r of completedNonSports) {
-      const endMs = Date.parse(`${r.date}T${r.endTime}:00+07:00`);
-      if (!isNaN(endMs) && now.getTime() >= endMs) {
-        await Reservation.findByIdAndDelete(r._id);
-      }
+    const expiredNonSportIds = completedNonSports
+      .filter((r) => {
+        const endMs = Date.parse(`${r.date}T${r.endTime}:00+07:00`);
+        return !isNaN(endMs) && now.getTime() >= endMs;
+      })
+      .map((r) => r._id);
+    if (expiredNonSportIds.length > 0) {
+      await Reservation.deleteMany({ _id: { $in: expiredNonSportIds } });
     }
 
     // ✅ Auto-cancel sports with unmet threshold after countdown expires
@@ -64,25 +67,33 @@ export async function GET(req: Request) {
     // ✅ Fetch owned reservations by userEmail
     const ownedReservations = await Reservation.find({ userEmail }).lean();
 
-    const ownedWithInvites = await Promise.all(
-      ownedReservations.map(async (res: any) => {
-        const invites = await Invitation.find({ reservation: res._id })
-          .populate("receiver", "email name")
-          .lean();
+    // Batch fetch all invitations in one query (avoids N+1)
+    const reservationIds = ownedReservations.map((r: any) => r._id);
+    const allOwnedInvites = await Invitation.find({ reservation: { $in: reservationIds } })
+      .populate("receiver", "email name")
+      .lean();
 
-        return {
-          ...res,
-          id: res._id.toString(),
-          role: "host" as const,
-          invitationDetails: invites.map((i: any) => ({
-            email: i.receiver?.email || i.receiverEmail || "Unknown",
-            name: i.receiver?.name || "Unknown",
-            status: i.status,
-            expiresAt: i.expiresAt?.toISOString(),
-          })),
-        };
-      })
-    );
+    const inviteMap = new Map<string, any[]>();
+    for (const inv of allOwnedInvites) {
+      const key = (inv as any).reservation.toString();
+      if (!inviteMap.has(key)) inviteMap.set(key, []);
+      inviteMap.get(key)!.push(inv);
+    }
+
+    const ownedWithInvites = ownedReservations.map((res: any) => {
+      const invites = inviteMap.get(res._id.toString()) ?? [];
+      return {
+        ...res,
+        id: res._id.toString(),
+        role: "host" as const,
+        invitationDetails: invites.map((i: any) => ({
+          email: i.receiver?.email || i.receiverEmail || "Unknown",
+          name: i.receiver?.name || "Unknown",
+          status: i.status,
+          expiresAt: i.expiresAt?.toISOString(),
+        })),
+      };
+    });
 
     // ✅ Fetch received invitations
     const user = await User.findOne({ email: userEmail });
@@ -142,11 +153,6 @@ export async function POST(req: Request) {
 
     const { invitees: rawInvitees, ...restBody } = body;
 
-    // ✅ DEBUG: Log what we received
-    console.log("📤 RECEIVED invitees:", rawInvitees);
-    console.log("📤 RECEIVED isSports:", isSports);
-    console.log("📤 RECEIVED facilityName:", body.facilityName);
-
     // ✅ Create reservation with correct fields
     const reservation = await Reservation.create({
       ...restBody,
@@ -162,8 +168,6 @@ export async function POST(req: Request) {
       })),
     });
 
-    console.log("✅ Reservation created:", reservation._id);
-
     // ✅ Send email to host
     try {
       const hostEmail = session.user.email;
@@ -176,15 +180,12 @@ export async function POST(req: Request) {
           : "TBD";
 
       await sendBookingSubmittedEmail(hostEmail, hostName, sport, date, timeSlot);
-      console.log("✅ Host email sent to", hostEmail);
     } catch (emailErr) {
       console.error("❌ Booking submitted email failed:", emailErr);
     }
 
     // ✅ CREATE INVITATION DOCUMENTS AND SEND EMAILS TO INVITEES (ONLY FOR SPORTS)
     if (isSports && rawInvitees && rawInvitees.length > 0) {
-      console.log("📧 Creating invitations for", rawInvitees.length, "invitees");
-      
       const sender = await User.findOne({ email: session.user.email.toLowerCase() });
       const sportName = body.facilityName || body.facilityType || "Sports";
       const date = body.date || "TBD";
@@ -193,47 +194,43 @@ export async function POST(req: Request) {
           ? `${body.startTime} - ${body.endTime}`
           : "TBD";
 
+      // Batch find all invitee users in one query
+      const inviteeEmails = rawInvitees.map((item: string | { email: string }) =>
+        (typeof item === "string" ? item : item.email).toLowerCase()
+      );
+      const receiverUsers = await User.find({ email: { $in: inviteeEmails } }).lean();
+      const receiverMap = new Map((receiverUsers as any[]).map((u) => [u.email, u]));
+
       for (const inviteeItem of rawInvitees) {
-        const inviteeEmail = typeof inviteeItem === "string" ? inviteeItem : inviteeItem.email;
-        console.log(`📧 Processing invitee: ${inviteeEmail}`);
+        const inviteeEmail = (typeof inviteeItem === "string" ? inviteeItem : inviteeItem.email).toLowerCase();
+        const receiver = receiverMap.get(inviteeEmail) ?? null;
 
         try {
-          // ✅ Find receiver user (may not have account)
-          const receiver = await User.findOne({ email: inviteeEmail.toLowerCase() });
-
-          // ✅ Create invitation document
           const invitation = await Invitation.create({
             sender: sender?._id,
-            ...(receiver ? { receiver: receiver._id } : {}),
-            receiverEmail: inviteeEmail.toLowerCase(),
+            ...(receiver ? { receiver: (receiver as any)._id } : {}),
+            receiverEmail: inviteeEmail,
             reservation: reservation._id,
             status: "pending",
-            expiresAt: new Date(Date.now() + 60 * 60 * 1000), // 1 hour expiry
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000),
           });
-          console.log(`✅ Invitation created for ${inviteeEmail}:`, invitation._id.toString());
 
-          // ✅ Send invitation email
           try {
-            const emailResult = await sendInvitationEmail(
-              inviteeEmail.toLowerCase(),
+            await sendInvitationEmail(
+              inviteeEmail,
               session.user.name || session.user.email,
               sportName,
               invitation._id.toString(),
               date,
               timeSlot
             );
-            console.log(`✅ Invitation email sent to ${inviteeEmail}:`, emailResult);
           } catch (emailErr) {
-            console.error(`❌ Failed to send invitation email to ${inviteeEmail}:`, emailErr);
+            console.error(`Failed to send invitation email to ${inviteeEmail}:`, emailErr);
           }
         } catch (inviteErr) {
-          console.error(`❌ Failed to create invitation for ${inviteeEmail}:`, inviteErr);
+          console.error(`Failed to create invitation for ${inviteeEmail}:`, inviteErr);
         }
       }
-      console.log("📧 Finished creating invitations");
-    } else {
-      if (!isSports) console.log("📧 Not a sports facility - skipping invitations");
-      if (!rawInvitees?.length) console.log("📧 No invitees - skipping invitations");
     }
 
     return NextResponse.json(
