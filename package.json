@@ -2,6 +2,9 @@
   "name": "kmitl-auth",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "18.20.8"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -30,4 +33,5 @@
     "tailwindcss": "^3.4.1",
     "typescript": "^5"
   }
+  
 }
