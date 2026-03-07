@@ -4,7 +4,7 @@ import nodemailer from 'nodemailer';
 const BASE_URL =
   process.env.NEXT_PUBLIC_BASE_URL ||
   process.env.NEXTAUTH_URL ||
-  "http://localhost:3000";
+  "https://sd-chi.vercel.app";
 
 const transporter = nodemailer.createTransport({
   host: "smtp.gmail.com",
