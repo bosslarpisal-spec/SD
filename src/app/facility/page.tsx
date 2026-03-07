@@ -1,7 +1,7 @@
 // src/app/facility/page.tsx //
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { useSession } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -691,7 +691,7 @@ function formatCountdown(ms: number): string {
 
 // ── Main Page ─────────────────────────────────────────────
 
-export default function FacilityPage() {
+function FacilityPageInner() {
   const { data: session } = useSession();
   const searchParams = useSearchParams();
   const [activeCategory, setActiveCategory] = useState("All");
@@ -867,5 +867,13 @@ export default function FacilityPage() {
         </div>
       </div>
     </PageBackground>
+  );
+}
+
+export default function FacilityPage() {
+  return (
+    <Suspense>
+      <FacilityPageInner />
+    </Suspense>
   );
 }
