@@ -26,6 +26,15 @@ const CATEGORIES = [
     iconColor: "text-[#FF7B00]",
   },
   {
+    id: "gym-pool",
+    label: "Exercise",
+    Icon: Dumbbell,
+    desc: "Gym & Swimming Pool",
+    accent: "border-[#FF7B00]/30 hover:border-[#FF7B00]/60 bg-[#FF7B00]/5",
+    iconBg: "bg-[#FF7B00]/15",
+    iconColor: "text-[#FF7B00]",
+  },
+  {
     id: "canteen",
     label: "Canteen",
     Icon: UtensilsCrossed,
@@ -102,7 +111,7 @@ export default function HomePage() {
 
       {/* ── Category Cards ────────────────────────────────── */}
       <section className="max-w-5xl mx-auto px-6 mt-10 relative z-10">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
           {CATEGORIES.map((cat) => (
             <Link key={cat.id} href={`/facility?category=${cat.id}`}
               className={`flex flex-col items-center justify-center gap-3 p-6 rounded-2xl border ${cat.accent} hover:-translate-y-1 transition-all duration-200`}>

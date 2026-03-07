@@ -42,6 +42,7 @@ const CATEGORY_PARAM_MAP: Record<string, string> = {
   sports:     "Sports",
   coworking:  "Co-working",
   canteen:    "Canteen",
+  "gym-pool": "Gym & Pool",
   membership: "Membership",
 };
 
@@ -141,16 +142,10 @@ const FACILITIES: Facility[] = [
     },
   },
   {
-    id: 11, name: "Student Membership", category: "Membership", type: "membership",
-    Icon: Award, location: "Admin Office", open: "09:00 – 16:00",
-    desc: "Automatic for registered students using @kmitl.ac.th email. Enjoy discounted facility fees and priority booking.",
-    fee: "Free",
-  },
-  {
     id: 12, name: "Semester Pass", category: "Membership", type: "membership",
     Icon: Award, location: "Admin Office", open: "09:00 – 16:00",
-    desc: "Unlimited gym and pool access for one full semester. Includes priority booking for all sports courts.",
-    fee: "990 THB / semester", studentFee: "590 THB / semester (student member)",
+    desc: "Unlimited access to the gym and swimming pool for one full semester. Includes priority booking for all sports courts.",
+    fee: "990 THB / semester",
   },
 ];
 
