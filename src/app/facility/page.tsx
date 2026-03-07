@@ -29,6 +29,11 @@ interface Facility {
   studentFee?: string;
   slotNames?: string[];
   requiresKMITL?: boolean;
+  sessions?: { name: string; time: string }[];
+  pricingTable?: {
+    headers: string[];
+    rows: { category: string; prices: string[] }[];
+  };
 }
 
 const CATEGORIES = ["All", "Sports", "Co-working", "Canteen", "Gym & Pool", "Membership"];
@@ -95,15 +100,45 @@ const FACILITIES: Facility[] = [
   },
   {
     id: 9, name: "Fitness Center", category: "Gym & Pool", type: "info",
-    Icon: Dumbbell, location: "Sport Complex, G Floor", open: "05:00 – 22:00",
+    Icon: Dumbbell, location: "Sport Complex, G Floor", open: "08:30 – 20:00",
     desc: "Fully equipped gym with free weights, cardio machines, and personal trainers.",
-    fee: "50 THB / session", studentFee: "Free with student membership",
+    fee: "See pricing table below",
+    sessions: [
+      { name: "Morning",   time: "08:30 – 12:00" },
+      { name: "Afternoon", time: "13:00 – 16:00" },
+      { name: "Evening",   time: "17:00 – 20:00" },
+    ],
+    pricingTable: {
+      headers: ["Category", "1 Month", "6 Months", "12 Months"],
+      rows: [
+        { category: "Category 1", prices: ["1,000 THB", "3,300 THB", "4,500 THB"] },
+        { category: "Category 2", prices: ["1,200 THB", "4,200 THB", "6,000 THB"] },
+        { category: "Category 3", prices: ["1,300 THB", "4,200 THB", "7,000 THB"] },
+        { category: "Category 4", prices: ["1,500 THB", "4,500 THB", "7,500 THB"] },
+        { category: "Non-Member", prices: ["1,900 THB", "6,000 THB", "10,000 THB"] },
+      ],
+    },
   },
   {
     id: 10, name: "Swimming Pool", category: "Gym & Pool", type: "info",
-    Icon: Waves, location: "Aquatic Center", open: "06:00 – 22:00",
+    Icon: Waves, location: "Aquatic Center", open: "08:30 – 20:00",
     desc: "50m competition-grade pool. Open to all students and staff.",
-    fee: "40 THB / session", studentFee: "20 THB / session (student member)",
+    fee: "See pricing table below",
+    sessions: [
+      { name: "Morning",   time: "08:30 – 12:00" },
+      { name: "Afternoon", time: "13:00 – 16:00" },
+      { name: "Evening",   time: "17:00 – 20:00" },
+    ],
+    pricingTable: {
+      headers: ["Category", "Morning", "Afternoon", "Evening"],
+      rows: [
+        { category: "Category 1", prices: ["30 THB",  "50 THB",  "80 THB"]  },
+        { category: "Category 2", prices: ["40 THB",  "60 THB",  "90 THB"]  },
+        { category: "Category 3", prices: ["40 THB",  "60 THB",  "90 THB"]  },
+        { category: "Category 4", prices: ["60 THB",  "80 THB",  "110 THB"] },
+        { category: "Non-Member", prices: ["80 THB",  "100 THB", "140 THB"] },
+      ],
+    },
   },
   {
     id: 11, name: "Student Membership", category: "Membership", type: "membership",
@@ -203,7 +238,7 @@ function isSlotAvailable(
 function InfoModal({ facility, onClose }: { facility: Facility; onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4">
-      <div className="bg-[#141414] border border-white/[0.07] rounded-3xl p-8 max-w-md w-full shadow-card">
+      <div className="bg-[#141414] border border-white/[0.07] rounded-3xl p-8 max-w-md w-full shadow-card overflow-y-auto max-h-[90vh]">
         <div className="flex items-start justify-between mb-6">
           <div>
             <div className="w-12 h-12 rounded-xl bg-[#FF7B00]/10 flex items-center justify-center mb-3">
@@ -234,7 +269,46 @@ function InfoModal({ facility, onClose }: { facility: Facility; onClose: () => v
               <span className="text-[#FF7B00] font-semibold">{facility.studentFee}</span>
             </div>
           )}
+          {facility.sessions && (
+            <div className="mt-3 pt-3 border-t border-white/[0.07]">
+              <p className="text-[10px] font-bold text-white/40 uppercase tracking-wider mb-2">Sessions</p>
+              <div className="space-y-1">
+                {facility.sessions.map((s) => (
+                  <div key={s.name} className="flex items-center justify-between text-sm">
+                    <span className="font-semibold text-white/70">{s.name}</span>
+                    <span className="text-white/60">{s.time}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
+        {facility.pricingTable && (
+          <div className="mb-5">
+            <p className="text-[10px] font-bold text-white/40 uppercase tracking-wider mb-2">Pricing (THB / Person)</p>
+            <div className="overflow-x-auto bg-white/[0.04] rounded-2xl p-3">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr>
+                    {facility.pricingTable.headers.map((h) => (
+                      <th key={h} className="text-left py-1.5 pr-3 font-bold text-white/50 uppercase tracking-wide last:text-right last:pr-0">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {facility.pricingTable.rows.map((row) => (
+                    <tr key={row.category} className="border-t border-white/[0.05]">
+                      <td className="py-1.5 pr-3 font-semibold text-white/80">{row.category}</td>
+                      {row.prices.map((p, i) => (
+                        <td key={i} className="py-1.5 pr-3 text-white/60 last:text-right last:pr-0">{p}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
         <div className="bg-[#FF7B00]/10 border border-[#FF7B00]/20 rounded-xl px-4 py-3 mb-5">
           <p className="text-xs font-medium text-[#FF7B00]">
             No reservation required — just show up during opening hours. Student members enjoy reduced rates automatically.
