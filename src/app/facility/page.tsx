@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useSession } from "next-auth/react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import {
@@ -31,6 +32,13 @@ interface Facility {
 }
 
 const CATEGORIES = ["All", "Sports", "Co-working", "Canteen", "Gym & Pool", "Membership"];
+
+const CATEGORY_PARAM_MAP: Record<string, string> = {
+  sports:     "Sports",
+  coworking:  "Co-working",
+  canteen:    "Canteen",
+  membership: "Membership",
+};
 
 const BADMINTON_SLOTS = Array.from({ length: 8 },  (_, i) => `Court ${i + 1}`);
 const TABLE_SLOTS     = Array.from({ length: 4 },  (_, i) => `Table ${i + 1}`);
@@ -685,6 +693,7 @@ function formatCountdown(ms: number): string {
 
 export default function FacilityPage() {
   const { data: session } = useSession();
+  const searchParams = useSearchParams();
   const [activeCategory, setActiveCategory] = useState("All");
   const [search,        setSearch]        = useState("");
   const [selected,      setSelected]      = useState<Facility | null>(null);
@@ -692,6 +701,14 @@ export default function FacilityPage() {
   const [penaltyLeft,     setPenaltyLeft]     = useState("");
   const [showPenaltyModal, setShowPenaltyModal] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Initialize category filter from URL query param (e.g. ?category=sports from home page)
+  useEffect(() => {
+    const cat = searchParams.get("category");
+    if (cat && CATEGORY_PARAM_MAP[cat]) {
+      setActiveCategory(CATEGORY_PARAM_MAP[cat]);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fetch penalty status
   useEffect(() => {
