@@ -1,4 +1,4 @@
-//src/app/apiauth/register/route.ts
+//src/app/api/auth/register/route.ts
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import connectDB from "@/lib/mongodb";

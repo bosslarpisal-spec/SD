@@ -23,12 +23,7 @@ export const authOptions: NextAuthOptions = {
         await connectDB();
         const user = await User.findOne({ email: credentials.email });
 
-        if (!user) return null;
-
-        // Google-only account — no password stored
-        if (!user.password) {
-          throw new Error("This account was created with Google. Please use Sign In with Google.");
-        }
+        if (!user || !user.password) return null;
 
         const valid = await bcrypt.compare(credentials.password, user.password);
         if (!valid) return null;
@@ -60,9 +55,8 @@ export const authOptions: NextAuthOptions = {
     },
 
     async jwt({ token, user, trigger, session: updateData }) {
-      // Handle session updates (e.g. after profile save)
       if (trigger === "update" && updateData) {
-        if (updateData.name)              token.name  = updateData.name;
+        if (updateData.name)               token.name  = updateData.name;
         if (updateData.image !== undefined) token.image = updateData.image;
       }
       if (user) {
