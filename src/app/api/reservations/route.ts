@@ -171,6 +171,7 @@ export async function POST(req: Request) {
     const duration = Math.max(1, endH - startH);
 
     const isSports = body.facilityType === "sports";
+    const visibility = session.user.email.endsWith("@kmitl.ac.th") ? "private" : "public";
     const countdownDeadline = isSports
       ? new Date(Date.now() + 60 * 60 * 1000)
       : undefined;
@@ -185,6 +186,7 @@ export async function POST(req: Request) {
       // Sports start as "upcoming" (needs invitee confirmation)
       // Non-sports start as "confirmed" (immediately confirmed)
       status: isSports ? "upcoming" : "confirmed",
+      visibility,
       countdownDeadline,
       minPlayers: body.minPlayers || 2,
       invitees: (rawInvitees ?? []).map(

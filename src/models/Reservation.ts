@@ -20,7 +20,8 @@ const ReservationSchema = new Schema(
     duration:          { type: Number, required: true }, // hours (1–3)
     minPlayers:        { type: Number },                 // sports only
     invitees:          { type: [InviteeSchema], default: [] },
-    status:            { type: String, enum: ["upcoming", "completed", "cancelled"], default: "upcoming" },
+    status:            { type: String, enum: ["upcoming", "completed", "cancelled", "confirmed"], default: "upcoming" },
+    visibility:        { type: String, enum: ["public", "private"], default: "public" },
     countdownDeadline: { type: Date },                   // createdAt + 1 hour (sports only)
     cancelledAt:       { type: Date },
   },

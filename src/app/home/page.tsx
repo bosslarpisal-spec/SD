@@ -4,6 +4,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import Navbar from "@/components/Navbar";
+import { useSession } from "next-auth/react";
 import { Trophy, Users, Award, UtensilsCrossed, Dumbbell, ArrowRight, CheckCircle, Target, Globe, Feather, Disc } from "lucide-react";
 
 const CATEGORIES = [
@@ -66,11 +67,14 @@ const FEATURED = [
   { name: "Volleyball Court", category: "Sports",    minPlayers: 6,    Icon: Globe,           slots: "2 courts"  },
   { name: "Badminton Court",  category: "Sports",    minPlayers: 4,    Icon: Feather,         slots: "8 courts"  },
   { name: "Table Tennis",     category: "Sports",    minPlayers: 2,    Icon: Disc,            slots: "4 tables"  },
-  { name: "Private Room A",   category: "Co-working", minPlayers: null, Icon: Users,           slots: "2 rooms"   },
+  { name: "Co-Working A",     category: "Co-working", minPlayers: null, Icon: Users,           slots: "12 rooms"  },
   { name: "Eng. Canteen",     category: "Canteen",   minPlayers: null, Icon: UtensilsCrossed, slots: "30 tables" },
 ];
 
 export default function HomePage() {
+  const { data: session } = useSession();
+  const userStatus = session?.user?.email?.endsWith("@kmitl.ac.th") ? "Student" : "Guest";
+
   return (
     <div className="min-h-screen bg-black font-sans">
       <Navbar />
@@ -109,8 +113,30 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* ── User Status Card ──────────────────────────────── */}
+      {session?.user && (
+        <section className="max-w-5xl mx-auto px-6 mt-8 relative z-10">
+          <div className="flex items-center gap-4 bg-white/[0.04] border border-white/[0.07] rounded-2xl px-5 py-4">
+            <div className="w-10 h-10 rounded-full bg-[#FF7B00]/15 flex items-center justify-center text-[#FF7B00] font-black text-sm shrink-0">
+              {session.user.name?.charAt(0).toUpperCase() ?? "?"}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-bold text-white text-sm truncate">{session.user.name}</p>
+              <p className="text-xs text-white/40 truncate">{session.user.email}</p>
+            </div>
+            <span className={`text-xs font-black px-3 py-1 rounded-full shrink-0 ${
+              userStatus === "Student"
+                ? "bg-[#FF7B00]/15 text-[#FF7B00]"
+                : "bg-white/10 text-white/60"
+            }`}>
+              {userStatus}
+            </span>
+          </div>
+        </section>
+      )}
+
       {/* ── Category Cards ────────────────────────────────── */}
-      <section className="max-w-5xl mx-auto px-6 mt-10 relative z-10">
+      <section className="max-w-5xl mx-auto px-6 mt-6 relative z-10">
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
           {CATEGORIES.map((cat) => (
             <Link key={cat.id} href={`/facility?category=${cat.id}`}
