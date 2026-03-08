@@ -467,22 +467,9 @@ function BookingModal({ facility, onClose }: { facility: Facility; onClose: () =
 
   const buildingRooms = (() => {
     if (!facility.buildings) return [];
-    let rooms = facility.buildings.flatMap(b => 
+    return facility.buildings.flatMap(b => 
       isStudent ? b.rooms : b.rooms.filter(r => r.access === "public")
     );
-    // For KLLC, restrict private meeting rooms to KMITL students only
-    if (facility.name === "KLLC" && !isStudent) {
-      rooms = rooms.filter(r => 
-        r.name !== "Private meeting room I" && r.name !== "Private meeting room II"
-      );
-    }
-    // For HM, restrict specific rooms to KMITL students only
-    if (facility.name === "HM" && !isStudent) {
-      rooms = rooms.filter(r => 
-        r.name !== "HM 605 room A" && r.name !== "HM 605 room B" && r.name !== "7th floor space"
-      );
-    }
-    return rooms;
   })();
 
   const requiredInvitees = minP - 1;
@@ -536,6 +523,16 @@ function BookingModal({ facility, onClose }: { facility: Facility; onClose: () =
 
   const handleConfirm = async () => {
     if (!canBook) return;
+    // Check if non-KMITL user is trying to book restricted HM rooms
+    if (facility.name === "HM" && !isStudent && (slot === "HM 605 room A" || slot === "HM 605 room B" || slot === "7th floor space")) {
+      setError("This room is only available for @kmitl.ac.th users. Please sign in with your student email or select a different room.");
+      return;
+    }
+    // Check if non-KMITL user is trying to book restricted KLLC rooms
+    if (facility.name === "KLLC" && !isStudent && (slot === "Private meeting room I" || slot === "Private meeting room II")) {
+      setError("This room is only available for @kmitl.ac.th users. Please sign in with your student email or select a different room.");
+      return;
+    }
     setLoading(true);
     setError("");
     try {
@@ -654,7 +651,9 @@ function BookingModal({ facility, onClose }: { facility: Facility; onClose: () =
         {facility.buildings && !isStudent && (
           <div className="bg-[#FF7B00]/10 border border-[#FF7B00]/20 rounded-xl px-4 py-3 mb-5">
             <p className="text-xs font-semibold text-[#FF7B00]">
-              Rooms 101–106 are available to all users. Rooms 107–112 are for students only (@kmitl.ac.th).
+              {facility.name === "HM" && "3rd floor space and 4th floor space are available to all users. HM 605 room A, HM 605 room B, and 7th floor space are for students only (@kmitl.ac.th)."}
+              {facility.name === "KLLC" && "Karaoke room 1, Karaoke room 2, and Karaoke room 3 are available to all users. Private meeting room I and Private meeting room II are for students only (@kmitl.ac.th)."}
+              {facility.name === "ECC" && "All rooms are available to all users."}
             </p>
           </div>
         )}
