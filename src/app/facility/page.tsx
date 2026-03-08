@@ -1,7 +1,7 @@
 // src/app/facility/page.tsx //
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { useSession } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -29,6 +29,15 @@ interface Facility {
   studentFee?: string;
   slotNames?: string[];
   requiresKMITL?: boolean;
+  sessions?: { name: string; time: string }[];
+  pricingTable?: {
+    headers: string[];
+    rows: { category: string; prices: string[] }[];
+  };
+  buildings?: {
+    name: string;
+    rooms: { name: string; access: "public" | "private" }[];
+  }[];
 }
 
 const CATEGORIES = ["All", "Sports", "Co-working", "Canteen", "Gym & Pool", "Membership"];
@@ -37,6 +46,7 @@ const CATEGORY_PARAM_MAP: Record<string, string> = {
   sports:     "Sports",
   coworking:  "Co-working",
   canteen:    "Canteen",
+  "gym-pool": "Gym & Pool",
   membership: "Membership",
 };
 
@@ -70,16 +80,62 @@ const FACILITIES: Facility[] = [
     minPlayers: 2, slotNames: TABLE_SLOTS,
   },
   {
-    id: 5, name: "Private Room A", category: "Co-working", type: "coworking",
-    Icon: Users, location: "Library, 3rd Floor", open: "06:00 – 22:00",
+    id: 5, name: "Co-Working A", category: "Co-working", type: "coworking",
+    Icon: Users, location: "Multiple Buildings", open: "06:00 – 22:00",
     desc: "Enclosed private room for focused group work. Fits up to 6 people.",
-    slotNames: ["A101", "A102"], requiresKMITL: true,
+    buildings: [
+      {
+        name: "ECC Building",
+        rooms: [
+          { name: "ECC101", access: "public" }, { name: "ECC102", access: "public" },
+          { name: "ECC103", access: "public" }, { name: "ECC104", access: "public" },
+          { name: "ECC105", access: "public" }, { name: "ECC106", access: "public" },
+          { name: "ECC107", access: "private" }, { name: "ECC108", access: "private" },
+          { name: "ECC109", access: "private" }, { name: "ECC110", access: "private" },
+          { name: "ECC111", access: "private" }, { name: "ECC112", access: "private" },
+        ],
+      },
+      {
+        name: "12 Building",
+        rooms: [
+          { name: "12-101", access: "public" }, { name: "12-102", access: "public" },
+          { name: "12-103", access: "public" }, { name: "12-104", access: "public" },
+          { name: "12-105", access: "public" }, { name: "12-106", access: "public" },
+          { name: "12-107", access: "private" }, { name: "12-108", access: "private" },
+          { name: "12-109", access: "private" }, { name: "12-110", access: "private" },
+          { name: "12-111", access: "private" }, { name: "12-112", access: "private" },
+        ],
+      },
+    ],
   },
   {
-    id: 6, name: "Private Room B", category: "Co-working", type: "coworking",
-    Icon: Users, location: "Library, 3rd Floor", open: "06:00 – 22:00",
+    id: 6, name: "Co-Working B", category: "Co-working", type: "coworking",
+    Icon: Users, location: "Multiple Buildings", open: "06:00 – 22:00",
     desc: "Enclosed private room ideal for presentations. Fits up to 8 people.",
-    slotNames: ["B101", "B102"], requiresKMITL: true,
+    buildings: [
+      {
+        name: "KLLC Building",
+        rooms: [
+          { name: "KLLC101", access: "public" }, { name: "KLLC102", access: "public" },
+          { name: "KLLC103", access: "public" }, { name: "KLLC104", access: "public" },
+          { name: "KLLC105", access: "public" }, { name: "KLLC106", access: "public" },
+          { name: "KLLC107", access: "private" }, { name: "KLLC108", access: "private" },
+          { name: "KLLC109", access: "private" }, { name: "KLLC110", access: "private" },
+          { name: "KLLC111", access: "private" }, { name: "KLLC112", access: "private" },
+        ],
+      },
+      {
+        name: "HM Building",
+        rooms: [
+          { name: "HM101", access: "public" }, { name: "HM102", access: "public" },
+          { name: "HM103", access: "public" }, { name: "HM104", access: "public" },
+          { name: "HM105", access: "public" }, { name: "HM106", access: "public" },
+          { name: "HM107", access: "private" }, { name: "HM108", access: "private" },
+          { name: "HM109", access: "private" }, { name: "HM110", access: "private" },
+          { name: "HM111", access: "private" }, { name: "HM112", access: "private" },
+        ],
+      },
+    ],
   },
   {
     id: 7, name: "Engineering Canteen", category: "Canteen", type: "canteen",
@@ -95,27 +151,51 @@ const FACILITIES: Facility[] = [
   },
   {
     id: 9, name: "Fitness Center", category: "Gym & Pool", type: "info",
-    Icon: Dumbbell, location: "Sport Complex, G Floor", open: "05:00 – 22:00",
+    Icon: Dumbbell, location: "Sport Complex, G Floor", open: "08:30 – 20:00",
     desc: "Fully equipped gym with free weights, cardio machines, and personal trainers.",
-    fee: "50 THB / session", studentFee: "Free with student membership",
+    fee: "See pricing table below",
+    sessions: [
+      { name: "Morning",   time: "08:30 – 12:00" },
+      { name: "Afternoon", time: "13:00 – 16:00" },
+      { name: "Evening",   time: "17:00 – 20:00" },
+    ],
+    pricingTable: {
+      headers: ["Category", "1 Month", "6 Months", "12 Months"],
+      rows: [
+        { category: "Category 1", prices: ["1,000 THB", "3,300 THB", "4,500 THB"] },
+        { category: "Category 2", prices: ["1,200 THB", "4,200 THB", "6,000 THB"] },
+        { category: "Category 3", prices: ["1,300 THB", "4,200 THB", "7,000 THB"] },
+        { category: "Category 4", prices: ["1,500 THB", "4,500 THB", "7,500 THB"] },
+        { category: "Non-Member", prices: ["1,900 THB", "6,000 THB", "10,000 THB"] },
+      ],
+    },
   },
   {
     id: 10, name: "Swimming Pool", category: "Gym & Pool", type: "info",
-    Icon: Waves, location: "Aquatic Center", open: "06:00 – 22:00",
+    Icon: Waves, location: "Aquatic Center", open: "08:30 – 20:00",
     desc: "50m competition-grade pool. Open to all students and staff.",
-    fee: "40 THB / session", studentFee: "20 THB / session (student member)",
-  },
-  {
-    id: 11, name: "Student Membership", category: "Membership", type: "membership",
-    Icon: Award, location: "Admin Office", open: "09:00 – 16:00",
-    desc: "Automatic for registered students using @kmitl.ac.th email. Enjoy discounted facility fees and priority booking.",
-    fee: "Free",
+    fee: "See pricing table below",
+    sessions: [
+      { name: "Morning",   time: "08:30 – 12:00" },
+      { name: "Afternoon", time: "13:00 – 16:00" },
+      { name: "Evening",   time: "17:00 – 20:00" },
+    ],
+    pricingTable: {
+      headers: ["Category", "Morning", "Afternoon", "Evening"],
+      rows: [
+        { category: "Category 1", prices: ["30 THB",  "50 THB",  "80 THB"]  },
+        { category: "Category 2", prices: ["40 THB",  "60 THB",  "90 THB"]  },
+        { category: "Category 3", prices: ["40 THB",  "60 THB",  "90 THB"]  },
+        { category: "Category 4", prices: ["60 THB",  "80 THB",  "110 THB"] },
+        { category: "Non-Member", prices: ["80 THB",  "100 THB", "140 THB"] },
+      ],
+    },
   },
   {
     id: 12, name: "Semester Pass", category: "Membership", type: "membership",
     Icon: Award, location: "Admin Office", open: "09:00 – 16:00",
-    desc: "Unlimited gym and pool access for one full semester. Includes priority booking for all sports courts.",
-    fee: "990 THB / semester", studentFee: "590 THB / semester (student member)",
+    desc: "Unlimited access to the gym and swimming pool for one full semester. Includes priority booking for all sports courts.",
+    fee: "990 THB / semester",
   },
 ];
 
@@ -203,7 +283,7 @@ function isSlotAvailable(
 function InfoModal({ facility, onClose }: { facility: Facility; onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4">
-      <div className="bg-[#141414] border border-white/[0.07] rounded-3xl p-8 max-w-md w-full shadow-card">
+      <div className="bg-[#141414] border border-white/[0.07] rounded-3xl p-8 max-w-md w-full shadow-card overflow-y-auto max-h-[90vh]">
         <div className="flex items-start justify-between mb-6">
           <div>
             <div className="w-12 h-12 rounded-xl bg-[#FF7B00]/10 flex items-center justify-center mb-3">
@@ -234,7 +314,46 @@ function InfoModal({ facility, onClose }: { facility: Facility; onClose: () => v
               <span className="text-[#FF7B00] font-semibold">{facility.studentFee}</span>
             </div>
           )}
+          {facility.sessions && (
+            <div className="mt-3 pt-3 border-t border-white/[0.07]">
+              <p className="text-[10px] font-bold text-white/40 uppercase tracking-wider mb-2">Sessions</p>
+              <div className="space-y-1">
+                {facility.sessions.map((s) => (
+                  <div key={s.name} className="flex items-center justify-between text-sm">
+                    <span className="font-semibold text-white/70">{s.name}</span>
+                    <span className="text-white/60">{s.time}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
+        {facility.pricingTable && (
+          <div className="mb-5">
+            <p className="text-[10px] font-bold text-white/40 uppercase tracking-wider mb-2">Pricing (THB / Person)</p>
+            <div className="overflow-x-auto bg-white/[0.04] rounded-2xl p-3">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr>
+                    {facility.pricingTable.headers.map((h) => (
+                      <th key={h} className="text-left py-1.5 pr-3 font-bold text-white/50 uppercase tracking-wide last:text-right last:pr-0">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {facility.pricingTable.rows.map((row) => (
+                    <tr key={row.category} className="border-t border-white/[0.05]">
+                      <td className="py-1.5 pr-3 font-semibold text-white/80">{row.category}</td>
+                      {row.prices.map((p, i) => (
+                        <td key={i} className="py-1.5 pr-3 text-white/60 last:text-right last:pr-0">{p}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
         <div className="bg-[#FF7B00]/10 border border-[#FF7B00]/20 rounded-xl px-4 py-3 mb-5">
           <p className="text-xs font-medium text-[#FF7B00]">
             No reservation required — just show up during opening hours. Student members enjoy reduced rates automatically.
@@ -345,11 +464,20 @@ function BookingModal({ facility, onClose }: { facility: Facility; onClose: () =
   const [loading,          setLoading]          = useState(false);
   const [done,             setDone]             = useState(false);
   const [error,            setError]            = useState("");
+  const [selectedBuilding, setSelectedBuilding] = useState("");
 
   const isSports  = facility.type === "sports";
   const isCanteen = facility.type === "canteen";
+  const isStudent = isKMITL;
   const minP      = facility.minPlayers ?? 1;
   const slotNames = facility.slotNames ?? [];
+
+  const buildingRooms = (() => {
+    if (!facility.buildings || !selectedBuilding) return [];
+    const bld = facility.buildings.find(b => b.name === selectedBuilding);
+    if (!bld) return [];
+    return isStudent ? bld.rooms : bld.rooms.filter(r => r.access === "public");
+  })();
 
   const requiredInvitees = minP - 1;
   const enoughInvitees   = !isSports || invitees.length >= requiredInvitees;
@@ -517,6 +645,14 @@ function BookingModal({ facility, onClose }: { facility: Facility; onClose: () =
           </div>
         )}
 
+        {facility.buildings && !isStudent && (
+          <div className="bg-[#FF7B00]/10 border border-[#FF7B00]/20 rounded-xl px-4 py-3 mb-5">
+            <p className="text-xs font-semibold text-[#FF7B00]">
+              Rooms 101–106 are available to all users. Rooms 107–112 are for students only (@kmitl.ac.th).
+            </p>
+          </div>
+        )}
+
         {error && (
           <div className="bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3 mb-4">
             <p className="text-xs font-semibold text-red-400">{error}</p>
@@ -537,28 +673,66 @@ function BookingModal({ facility, onClose }: { facility: Facility; onClose: () =
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-white/70 mb-1.5">
-              {isCanteen ? "Select Table" : isSports ? "Select Field / Court" : "Select Room"}
-              {date && (
-                <span className="ml-2 font-normal text-white/30">
-                  ({availableSlots.length} / {slotNames.length} available)
-                </span>
+          {facility.buildings && (
+            <div>
+              <label className="block text-xs font-semibold text-white/70 mb-1.5">Select Building</label>
+              <select
+                value={selectedBuilding}
+                onChange={e => { setSelectedBuilding(e.target.value); setSlot(""); setStartTime(""); setEndTime(""); }}
+                className="w-full px-3.5 py-3 bg-[#1c1c1c] border border-white/10 rounded-xl text-sm text-white outline-none focus:border-[#FF7B00] transition-all"
+              >
+                <option value="">-- Select Building --</option>
+                {facility.buildings.map(b => (
+                  <option key={b.name} value={b.name}>{b.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {facility.buildings ? (
+            <div>
+              <label className="block text-xs font-semibold text-white/70 mb-1.5">
+                Select Room
+                {!isStudent && selectedBuilding && (
+                  <span className="ml-2 font-normal text-white/30">(Public rooms only)</span>
+                )}
+              </label>
+              <select
+                value={slot}
+                onChange={e => { setSlot(e.target.value); setStartTime(""); setEndTime(""); }}
+                disabled={!date || !selectedBuilding}
+                className="w-full px-3.5 py-3 bg-[#1c1c1c] border border-white/10 rounded-xl text-sm text-white outline-none focus:border-[#FF7B00] transition-all disabled:opacity-40"
+              >
+                <option value="">-- Select Room --</option>
+                {buildingRooms.map(r => (
+                  <option key={r.name} value={r.name}>{r.name}</option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div>
+              <label className="block text-xs font-semibold text-white/70 mb-1.5">
+                {isCanteen ? "Select Table" : isSports ? "Select Field / Court" : "Select Room"}
+                {date && (
+                  <span className="ml-2 font-normal text-white/30">
+                    ({availableSlots.length} / {slotNames.length} available)
+                  </span>
+                )}
+              </label>
+              <select
+                value={slot}
+                onChange={e => { setSlot(e.target.value); setStartTime(""); setEndTime(""); }}
+                disabled={!date}
+                className="w-full px-3.5 py-3 bg-[#1c1c1c] border border-white/10 rounded-xl text-sm text-white outline-none focus:border-[#FF7B00] transition-all disabled:opacity-40"
+              >
+                <option value="">-- Select --</option>
+                {availableSlots.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+              {date && availableSlots.length === 0 && (
+                <p className="text-xs text-red-400 mt-1">No available slots for this date.</p>
               )}
-            </label>
-            <select
-              value={slot}
-              onChange={e => { setSlot(e.target.value); setStartTime(""); setEndTime(""); }}
-              disabled={!date}
-              className="w-full px-3.5 py-3 bg-[#1c1c1c] border border-white/10 rounded-xl text-sm text-white outline-none focus:border-[#FF7B00] transition-all disabled:opacity-40"
-            >
-              <option value="">-- Select --</option>
-              {availableSlots.map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
-            {date && availableSlots.length === 0 && (
-              <p className="text-xs text-red-400 mt-1">No available slots for this date.</p>
-            )}
-          </div>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-semibold text-white/70 mb-1.5">Start Time</label>
@@ -691,7 +865,7 @@ function formatCountdown(ms: number): string {
 
 // ── Main Page ─────────────────────────────────────────────
 
-export default function FacilityPage() {
+function FacilityPageInner() {
   const { data: session } = useSession();
   const searchParams = useSearchParams();
   const [activeCategory, setActiveCategory] = useState("All");
@@ -867,5 +1041,13 @@ export default function FacilityPage() {
         </div>
       </div>
     </PageBackground>
+  );
+}
+
+export default function FacilityPage() {
+  return (
+    <Suspense>
+      <FacilityPageInner />
+    </Suspense>
   );
 }

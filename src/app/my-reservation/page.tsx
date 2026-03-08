@@ -1,4 +1,4 @@
-// src/app/my-reservation/page.tsx (FINAL - Hide Pending Invitees)
+// src/app/my-reservation/page.tsx
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -89,6 +89,25 @@ const INVITEE_STYLES: Record<string, string> = {
   expired: "bg-red-500/10 text-red-400",
   pending: "bg-white/10 text-white/50",
 };
+
+// Compute display status: "confirmed" → "active" once start time passes (Bangkok UTC+7)
+function getDisplayStatus(r: Reservation): string {
+  if (r.status !== "confirmed") return r.status;
+  const startMs = Date.parse(`${r.date}T${r.startTime}:00+07:00`);
+  if (!isNaN(startMs) && Date.now() >= startMs) return "active";
+  return "confirmed";
+}
+
+// Parse end time from a reservation into a timestamp
+function getEndTimestamp(r: Reservation): number | null {
+  let endTimeStr = r.endTime;
+  if (!endTimeStr && r.timeSlot) {
+    endTimeStr = r.timeSlot.split(" - ")[1]?.trim();
+  }
+  if (!endTimeStr || !r.date) return null;
+  const ms = Date.parse(`${r.date}T${endTimeStr}:00+07:00`);
+  return isNaN(ms) ? null : ms;
+}
 
 function InviteCountdown({
   expiresAt,
@@ -193,12 +212,8 @@ function PendingCountdown({
   }, [expiresAt]);
 
   const total = invitationDetails.length;
-  const accepted = invitationDetails.filter(
-    (i) => i.status === "accepted"
-  ).length;
-  const pending = invitationDetails.filter(
-    (i) => i.status === "pending"
-  ).length;
+  const accepted = invitationDetails.filter((i) => i.status === "accepted").length;
+  const pending = invitationDetails.filter((i) => i.status === "pending").length;
   const majority = Math.floor(total / 2) + 1;
 
   if (total === 0) return null;
@@ -239,6 +254,41 @@ function PendingCountdown({
   );
 }
 
+// ── Auto-removal hook: removes a reservation from state when end time passes ──
+function useAutoRemoveAtEndTime(
+  list: Reservation[],
+  setList: React.Dispatch<React.SetStateAction<Reservation[]>>
+) {
+  useEffect(() => {
+    if (list.length === 0) return;
+
+    const timers: ReturnType<typeof setTimeout>[] = [];
+
+    list.forEach((r) => {
+      // Only auto-remove confirmed/completed reservations
+      if (r.status !== "confirmed" && r.status !== "completed") return;
+
+      const endMs = getEndTimestamp(r);
+      if (endMs === null) return;
+
+      const msUntilEnd = endMs - Date.now();
+
+      if (msUntilEnd <= 0) {
+        // Already past end time — remove immediately
+        setList((prev) => prev.filter((x) => x._id !== r._id));
+      } else {
+        // Schedule removal at end time
+        const t = setTimeout(() => {
+          setList((prev) => prev.filter((x) => x._id !== r._id));
+        }, msUntilEnd);
+        timers.push(t);
+      }
+    });
+
+    return () => timers.forEach(clearTimeout);
+  }, [list, setList]);
+}
+
 export default function MyReservationPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -246,7 +296,10 @@ export default function MyReservationPage() {
   const [list, setList] = useState<Reservation[]>([]);
   const [fetching, setFetching] = useState(true);
   const [active, setActive] = useState("All");
-  const [cancelTarget, setCancelTarget] = useState<{ id: string; status: string } | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<{
+    id: string;
+    status: string;
+  } | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [currentUser, setCurrentUser] = useState<{
     name: string;
@@ -287,6 +340,7 @@ export default function MyReservationPage() {
 
         setList(combined);
 
+        // Schedule removal for cancelled items (15 min)
         const now = Date.now();
         combined
           .filter((r) => r.status === "cancelled" && r.cancelledAt)
@@ -314,6 +368,9 @@ export default function MyReservationPage() {
     }
   }, [session, fetchReservations]);
 
+  // ✅ Auto-remove confirmed/completed reservations when end time passes
+  useAutoRemoveAtEndTime(list, setList);
+
   const handleCancel = async () => {
     if (!cancelTarget) return;
     setCancelling(true);
@@ -334,7 +391,10 @@ export default function MyReservationPage() {
           )
         );
         setTimeout(
-          () => setList((prev) => prev.filter((r) => r._id !== cancelTarget.id)),
+          () =>
+            setList((prev) =>
+              prev.filter((r) => r._id !== cancelTarget.id)
+            ),
           15 * 60 * 1000
         );
       }
@@ -390,7 +450,9 @@ export default function MyReservationPage() {
   const filtered = (() => {
     if (active === "All") return safeList;
     if (active === "upcoming")
-      return safeList.filter((r) => r.status === "upcoming" || r.status === "active");
+      return safeList.filter(
+        (r) => r.status === "upcoming" || r.status === "active"
+      );
     if (active === "completed")
       return safeList.filter(
         (r) => r.status === "completed" || r.status === "confirmed"
@@ -402,6 +464,12 @@ export default function MyReservationPage() {
 
   if (status === "loading") return null;
 
+  const cancelRes = cancelTarget ? safeList.find(r => r._id === cancelTarget.id) : null;
+  const cancelStartMs = cancelRes
+    ? Date.parse(`${cancelRes.date}T${cancelRes.startTime}:00+07:00`)
+    : NaN;
+  const cancelWithinFourHours = !isNaN(cancelStartMs) && (cancelStartMs - Date.now()) < 4 * 60 * 60 * 1000;
+
   return (
     <PageBackground>
       <Navbar />
@@ -410,8 +478,8 @@ export default function MyReservationPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4">
           <div className="bg-[#141414] border border-white/[0.07] rounded-3xl p-8 max-w-sm w-full shadow-2xl text-center">
             <div className="w-14 h-14 bg-[#FF7B00]/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                <AlertTriangle className="w-7 h-7 text-[#FF7B00]" />
-              </div>
+              <AlertTriangle className="w-7 h-7 text-[#FF7B00]" />
+            </div>
             <h3 className="text-lg font-extrabold text-white mb-2">
               Cancel Reservation?
             </h3>
@@ -422,13 +490,15 @@ export default function MyReservationPage() {
                 The reservation will be removed in 15 minutes.
               </span>
             </p>
-            {cancelTarget.status === "completed" && (
+            {cancelWithinFourHours && (
               <div className="bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3 mb-4 text-left">
                 <p className="text-xs font-bold text-red-400">
-                  <AlertTriangle size={12} className="inline mr-1" /> 24-Hour Booking Penalty
+                  <AlertTriangle size={12} className="inline mr-1" /> 24-Hour
+                  Booking Penalty
                 </p>
                 <p className="text-xs text-red-400/70 mt-1">
-                  Cancelling a confirmed reservation will suspend your booking privileges for 24 hours.
+                  Cancelling within 4 hours of your booking will suspend your
+                  booking privileges for 24 hours.
                 </p>
               </div>
             )}
@@ -507,9 +577,9 @@ export default function MyReservationPage() {
           ) : (
             <div className="flex flex-col gap-4">
               {filtered.map((r) => {
-                const isSports =
-                  r.facilityType === "sports" || !!r.sport;
-                const displayName = r.facilityName ?? r.sport ?? "Reservation";
+                const isSports = r.facilityType === "sports" || !!r.sport;
+                const displayName =
+                  r.facilityName ?? r.sport ?? "Reservation";
                 const displayTime =
                   r.startTime && r.endTime
                     ? `${r.startTime} – ${r.endTime}`
@@ -521,6 +591,7 @@ export default function MyReservationPage() {
                 const isHost = !r.role || r.role === "host";
                 const accepted = confirmedCount(r);
                 const sportsDone = isSportsConfirmed(r);
+                const displayStatus = getDisplayStatus(r);
                 const isActive =
                   r.status === "upcoming" || r.status === "active";
 
@@ -548,11 +619,11 @@ export default function MyReservationPage() {
 
                           <span
                             className={`text-[0.7rem] font-bold px-2 py-0.5 rounded-full capitalize ${
-                              STATUS_STYLES[r.status] ??
+                              STATUS_STYLES[displayStatus] ??
                               "bg-white/10 text-white/50"
                             }`}
                           >
-                            {r.status}
+                            {displayStatus}
                           </span>
 
                           {r.role === "host" && (
@@ -601,27 +672,27 @@ export default function MyReservationPage() {
                           </p>
                         )}
                         <p className="text-xs text-white/40 mb-0.5 flex items-center gap-1">
-                          <Calendar size={11} /> {r.date} &nbsp;·&nbsp; <Clock size={11} /> {displayTime}
-                          {r.duration && <> &nbsp;·&nbsp; <Timer size={11} /> {r.duration}h</>}
+                          <Calendar size={11} /> {r.date} &nbsp;·&nbsp;{" "}
+                          <Clock size={11} /> {displayTime}
+                          {r.duration && (
+                            <>
+                              &nbsp;·&nbsp; <Timer size={11} /> {r.duration}h
+                            </>
+                          )}
                         </p>
 
-                        {isHost &&
-                          isActive &&
-                          r.countdownDeadline && (
-                            <div className="mt-1.5 flex items-center gap-2">
-                              <Countdown
-                                deadline={r.countdownDeadline}
-                              />
-                              {r.minPlayers && (
-                                <span className="text-[0.7rem] text-white/40">
-                                  {accepted} /{" "}
-                                  {Math.ceil(r.minPlayers / 2)} needed
-                                </span>
-                              )}
-                            </div>
-                          )}
+                        {isHost && isActive && r.countdownDeadline && (
+                          <div className="mt-1.5 flex items-center gap-2">
+                            <Countdown deadline={r.countdownDeadline} />
+                            {r.minPlayers && (
+                              <span className="text-[0.7rem] text-white/40">
+                                {accepted} /{" "}
+                                {Math.ceil(r.minPlayers / 2)} needed
+                              </span>
+                            )}
+                          </div>
+                        )}
 
-                        {/* ✅ KEEP OLD STYLE: Invitees list - ALL invites together */}
                         {r.role === "host" &&
                           (r.invitationDetails?.length ?? 0) > 0 && (
                             <>
@@ -630,9 +701,9 @@ export default function MyReservationPage() {
                                   Invited Participants
                                 </p>
                                 <div className="flex flex-wrap gap-2">
-                                  {r.invitationDetails!.map((inv, i) => (
+                                  {r.invitationDetails!.map((inv) => (
                                     <div
-                                      key={i}
+                                      key={inv.email}
                                       className="px-3 py-1 bg-white/[0.04] rounded-lg text-[10px] font-bold border border-white/[0.07] flex items-center gap-2"
                                     >
                                       <span className="text-white/60">
@@ -650,7 +721,6 @@ export default function MyReservationPage() {
                                   ))}
                                 </div>
                               </div>
-                              {/* Countdown section removed per user request */}
                             </>
                           )}
                       </div>
@@ -660,14 +730,21 @@ export default function MyReservationPage() {
                           {(r._id || r.id || "").slice(-8).toUpperCase()}
                         </span>
 
-                        {(isActive || r.status === "completed") && isHost && (
-                          <button
-                            onClick={() => setCancelTarget({ id: r._id, status: r.status })}
-                            className="px-3 py-1.5 text-xs font-bold text-red-400 bg-red-500/10 hover:bg-red-500/20 rounded-lg transition-colors"
-                          >
-                            Cancel
-                          </button>
-                        )}
+                        {(r.status === "confirmed" || r.status === "upcoming") &&
+                          displayStatus !== "active" &&
+                          isHost && (
+                            <button
+                              onClick={() =>
+                                setCancelTarget({
+                                  id: r._id,
+                                  status: r.status,
+                                })
+                              }
+                              className="px-3 py-1.5 text-xs font-bold text-red-400 bg-red-500/10 hover:bg-red-500/20 rounded-lg transition-colors"
+                            >
+                              Cancel
+                            </button>
+                          )}
 
                         {r.role === "invitee" &&
                           r.inviteStatus === "pending" &&

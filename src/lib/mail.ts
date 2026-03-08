@@ -1,6 +1,11 @@
 // src/lib/mail.ts //
 import nodemailer from 'nodemailer';
 
+const BASE_URL =
+  process.env.NEXT_PUBLIC_BASE_URL ||
+  process.env.NEXTAUTH_URL ||
+  "https://sd-chi.vercel.app";
+
 const transporter = nodemailer.createTransport({
   host: "smtp.gmail.com",
   port: 465,
@@ -101,7 +106,7 @@ export async function sendInvitationEmail(
       {label:"Time",value:`🕐 ${timeSlot}`},
     ],"#222222","#333333","#888888")}
     <p style="font-size:13px;color:#888888;margin:16px 0 0;text-align:center;">⏰ This invitation expires in <strong style="color:#FF7B00;">1 hour</strong>.</p>
-    <div style="text-align:center;">${primaryButton(`${process.env.NEXT_PUBLIC_BASE_URL}/invitation?id=${invitationId}`,"View &amp; Respond to Invitation")}</div>`;
+    <div style="text-align:center;">${primaryButton(`${BASE_URL}/invitation?id=${invitationId}`,"View &amp; Respond to Invitation")}</div>`;
   
   try {
     await transporter.sendMail({
@@ -131,7 +136,7 @@ export async function sendAcceptanceEmail(hostEmail: string, participantName: st
       </p>
     </div>
     ${infoCard([{label:"Sport",value:`${icon} ${sport}`},{label:"New Participant",value:`👤 ${participantName}`}],"#222222","#333333","#888888")}
-    <div style="text-align:center;">${primaryButton(`${process.env.NEXT_PUBLIC_BASE_URL}/my-reservation`,"View Your Reservation")}</div>`;
+    <div style="text-align:center;">${primaryButton(`${BASE_URL}/my-reservation`,"View Your Reservation")}</div>`;
   
   try {
     await transporter.sendMail({
@@ -161,7 +166,7 @@ export async function sendDeclineEmail(hostEmail: string, participantName: strin
     </div>
     ${infoCard([{label:"Sport",value:`${icon} ${sport}`},{label:"Declined by",value:`👤 ${participantName}`}],"#222222","#333333","#888888")}
     <p style="font-size:13px;color:#888888;margin:16px 0 0;text-align:center;">You can invite someone else to fill the spot.</p>
-    <div style="text-align:center;">${primaryButton(`${process.env.NEXT_PUBLIC_BASE_URL}/my-reservation`,"Manage Your Reservation","#333333")}</div>`;
+    <div style="text-align:center;">${primaryButton(`${BASE_URL}/my-reservation`,"Manage Your Reservation","#333333")}</div>`;
   
   try {
     await transporter.sendMail({
@@ -178,7 +183,7 @@ export async function sendDeclineEmail(hostEmail: string, participantName: strin
 }
 
 export async function sendResetPasswordEmail(toEmail: string, token: string) {
-  const resetUrl = `${process.env.NEXT_PUBLIC_BASE_URL}/forgot-password/create-password?token=${token}`;
+  const resetUrl = `${BASE_URL}/forgot-password/create-password?token=${token}`;
   const content = `
     <div style="text-align:center;margin-bottom:32px;">
       <div style="font-size:56px;margin-bottom:12px;">🔐</div>
@@ -235,7 +240,7 @@ export async function sendReservationConfirmedEmail(
       { label: "Time", value: `🕐 ${timeSlot}` },
       { label: "Accepted", value: `👥 ${acceptedCount} of ${totalInvited} invitees` },
     ], "#222222", "#FF7B00", "#888888")}
-    <div style="text-align:center;">${primaryButton(`${process.env.NEXT_PUBLIC_BASE_URL}/my-reservation`, "View Your Reservation")}</div>`;
+    <div style="text-align:center;">${primaryButton(`${BASE_URL}/my-reservation`, "View Your Reservation")}</div>`;
   
   try {
     await transporter.sendMail({
@@ -273,7 +278,7 @@ export async function sendBookingSubmittedEmail(
       { label: "Date", value: `📅 ${date}` },
       { label: "Time", value: `🕐 ${timeSlot}` },
     ], "#222222", "#333333", "#888888")}
-    <div style="text-align:center;">${primaryButton(`${process.env.NEXT_PUBLIC_BASE_URL}/my-reservation`, "View My Reservation")}</div>`;
+    <div style="text-align:center;">${primaryButton(`${BASE_URL}/my-reservation`, "View My Reservation")}</div>`;
   
   try {
     await transporter.sendMail({
@@ -312,7 +317,7 @@ export async function sendReservationCancelledEmail(
       { label: "Time", value: `🕐 ${timeSlot}` },
       { label: "Reason", value: "⏰ Invitees did not respond within 1 hour" },
     ], "#222222", "#333333", "#888888")}
-    <div style="text-align:center;">${primaryButton(`${process.env.NEXT_PUBLIC_BASE_URL}/facility`, "Book Again")}</div>`;
+    <div style="text-align:center;">${primaryButton(`${BASE_URL}/facility`, "Book Again")}</div>`;
   
   try {
     await transporter.sendMail({
@@ -352,7 +357,7 @@ export async function sendPenaltyEmail(
       { label: "Status", value: "🚫 Booking Disabled" },
     ], "#222222", "#FF7B00", "#888888")}
     <p style="font-size:13px;color:#888888;margin:16px 0 0;text-align:center;">You can still log in and view your reservations normally. Booking will be re-enabled automatically when the penalty expires.</p>
-    <div style="text-align:center;">${primaryButton(`${process.env.NEXT_PUBLIC_BASE_URL}/my-reservation`, "View My Reservations", "#333333")}</div>`;
+    <div style="text-align:center;">${primaryButton(`${BASE_URL}/my-reservation`, "View My Reservations", "#333333")}</div>`;
   
   try {
     await transporter.sendMail({

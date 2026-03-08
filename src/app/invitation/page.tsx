@@ -1,7 +1,7 @@
 // src/app/invitation/page.tsx
 "use client";
 import { useEffect, useState, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import {
   Check, X, Clock,
   Target, Globe, Feather, Disc, Dumbbell, Users, UtensilsCrossed, Waves, Award,
@@ -28,6 +28,7 @@ function getSportIcon(name: string): LucideIcon {
 }
 
 function InvitationPageInner() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const invitationId = searchParams.get("id");
   const [status, setStatus] = useState<"pending" | "accepted" | "declined" | "expired" | "loading">("loading");
@@ -109,28 +110,33 @@ function InvitationPageInner() {
             <>
               <div className="text-center mb-8">
                 <div className="w-16 h-16 bg-[#FF7B00]/10 rounded-2xl flex items-center justify-center mx-auto mb-3">
-                  {(() => { const Icon = getSportIcon(invitation.reservation?.sport || ""); return <Icon className="w-8 h-8 text-[#FF7B00]" />; })()}
+                  {(() => { const Icon = getSportIcon(invitation.reservation?.facilityName || ""); return <Icon className="w-8 h-8 text-[#FF7B00]" />; })()}
                 </div>
                 <span className="text-[10px] font-black text-[#FF7B00] bg-[#FF7B00]/10 px-3 py-1 rounded-full uppercase tracking-wider">New Invitation</span>
                 <h2 className="text-2xl font-black text-white mt-3 mb-2">You're invited!</h2>
                 <p className="text-white/60 text-sm">
                   <strong className="text-white">{invitation.sender?.name}</strong> invited you to a{" "}
-                  <strong className="text-[#FF7B00]">{invitation.reservation?.sport}</strong> session.
+                  <strong className="text-[#FF7B00]">{invitation.reservation?.facilityName}</strong> session.
                 </p>
               </div>
 
               <div className="bg-[#1a1a1a] rounded-2xl p-5 border border-white/[0.07] mb-6 space-y-3">
                 <div>
-                  <p className="text-[10px] font-black text-white/40 uppercase tracking-wider mb-1">Sport</p>
+                  <p className="text-[10px] font-black text-white/40 uppercase tracking-wider mb-1">Facility</p>
                   <p className="font-black text-white flex items-center gap-2">
-                    {(() => { const Icon = getSportIcon(invitation.reservation?.sport || ""); return <Icon size={14} className="text-[#FF7B00]" />; })()}
-                    {invitation.reservation?.sport}
+                    {(() => { const Icon = getSportIcon(invitation.reservation?.facilityName || ""); return <Icon size={14} className="text-[#FF7B00]" />; })()}
+                    {invitation.reservation?.facilityName}
                   </p>
                 </div>
                 <div className="border-t border-white/[0.07]"></div>
                 <div>
-                  <p className="text-[10px] font-black text-white/40 uppercase tracking-wider mb-1">Date & Time</p>
-                  <p className="font-black text-white flex items-center gap-1"><Calendar size={13} className="text-[#FF7B00]" /> {invitation.reservation?.date} · {invitation.reservation?.timeSlot}</p>
+                  <p className="text-[10px] font-black text-white/40 uppercase tracking-wider mb-1">Date</p>
+                  <p className="font-black text-white flex items-center gap-1"><Calendar size={13} className="text-[#FF7B00]" /> {invitation.reservation?.date}</p>
+                </div>
+                <div className="border-t border-white/[0.07]"></div>
+                <div>
+                  <p className="text-[10px] font-black text-white/40 uppercase tracking-wider mb-1">Time</p>
+                  <p className="font-black text-white flex items-center gap-1"><Clock size={13} className="text-[#FF7B00]" /> {invitation.reservation?.startTime} – {invitation.reservation?.endTime}</p>
                 </div>
                 <div className="border-t border-white/[0.07]"></div>
                 <div>
@@ -175,7 +181,7 @@ function InvitationPageInner() {
               <h2 className="text-2xl font-black text-white mb-2">You're in!</h2>
               <p className="text-white/60 text-sm">You've accepted the invitation. See you on the court!</p>
               <button
-                onClick={() => window.location.href = '/'}
+                onClick={() => router.push('/')}
                 className="mt-6 inline-block px-6 py-3 bg-[#FF7B00] text-black font-black rounded-xl hover:bg-[#e06f00] transition-all"
               >
                 Back to Home →
@@ -191,7 +197,7 @@ function InvitationPageInner() {
               <h2 className="text-2xl font-black text-white mb-2">Invitation declined</h2>
               <p className="text-white/60 text-sm">You've declined the invitation. Maybe next time!</p>
               <button
-                onClick={() => window.location.href = '/'}
+                onClick={() => router.push('/')}
                 className="mt-6 inline-block px-6 py-3 bg-[#FF7B00] text-black font-black rounded-xl hover:bg-[#e06f00] transition-all"
               >
                 Back to Home →
@@ -207,7 +213,7 @@ function InvitationPageInner() {
               <h2 className="text-2xl font-black text-white mb-2">Invitation expired</h2>
               <p className="text-white/60 text-sm">This invitation is no longer valid or has already been responded to.</p>
               <button
-                onClick={() => window.location.href = '/'}
+                onClick={() => router.push('/')}
                 className="mt-6 inline-block px-6 py-3 bg-[#FF7B00] text-black font-black rounded-xl hover:bg-[#e06f00] transition-all"
               >
                 Back to Home →

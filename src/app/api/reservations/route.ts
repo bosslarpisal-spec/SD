@@ -9,7 +9,22 @@ import User from "@/models/User";
 import { sendBookingSubmittedEmail, sendInvitationEmail } from "@/lib/mail";
 
 const FIFTEEN_MIN = 15 * 60 * 1000;
-const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
+
+// Helper: parse end time from a reservation into a JS timestamp (Bangkok UTC+7)
+function getEndTimestamp(r: any): number | null {
+  // New-style: has endTime field e.g. "17:00"
+  let endTimeStr: string | undefined = r.endTime;
+
+  // Legacy-style: timeSlot e.g. "15:00 - 17:00"
+  if (!endTimeStr && r.timeSlot) {
+    endTimeStr = r.timeSlot.split(" - ")[1]?.trim();
+  }
+
+  if (!endTimeStr || !r.date) return null;
+
+  const ms = Date.parse(`${r.date}T${endTimeStr}:00+07:00`);
+  return isNaN(ms) ? null : ms;
+}
 
 export async function GET(req: Request) {
   const session = await getServerSession(authOptions);
@@ -22,13 +37,33 @@ export async function GET(req: Request) {
     const now = new Date();
     const userEmail = session.user.email;
 
-    // ✅ Cleanup: Delete cancelled reservations older than 15 minutes
+    // ── 1. Delete cancelled reservations older than 15 minutes ──────────────
     await Reservation.deleteMany({
       userEmail,
+      status: "cancelled",
       cancelledAt: { $lte: new Date(now.getTime() - FIFTEEN_MIN) },
     });
 
-    // ✅ Auto-cancel sports with unmet threshold after countdown expires
+    // ── 2. Auto-complete: upcoming/confirmed reservations whose end time has passed ──
+    //    Mark them "completed" so the frontend can show them briefly if needed,
+    //    OR delete immediately — per spec: delete when end time passes.
+    //    We delete all reservations (any status) whose end time is in the past.
+    const allReservations = await Reservation.find({ userEmail });
+
+    const expiredIds: any[] = [];
+    for (const r of allReservations) {
+      const endMs = getEndTimestamp(r);
+      if (endMs !== null && now.getTime() >= endMs) {
+        expiredIds.push(r._id);
+      }
+    }
+
+    if (expiredIds.length > 0) {
+      await Reservation.deleteMany({ _id: { $in: expiredIds } });
+      await Invitation.deleteMany({ reservation: { $in: expiredIds } });
+    }
+
+    // ── 3. Auto-cancel sports with unmet threshold after countdown expires ──
     const pendingSports = await Reservation.find({
       userEmail,
       status: "upcoming",
@@ -38,9 +73,9 @@ export async function GET(req: Request) {
 
     for (const r of pendingSports) {
       const accepted =
-        r.invitees?.filter((i: { status: string }) => i.status === "accepted").length || 0;
+        r.invitees?.filter((i: { status: string }) => i.status === "accepted")
+          .length || 0;
       const threshold = Math.ceil((r.minPlayers ?? 2) / 2);
-
       if (accepted < threshold) {
         r.status = "cancelled";
         r.cancelledAt = now;
@@ -48,30 +83,39 @@ export async function GET(req: Request) {
       }
     }
 
-    // ✅ Fetch owned reservations by userEmail
+    // ── 4. Fetch owned reservations ─────────────────────────────────────────
     const ownedReservations = await Reservation.find({ userEmail }).lean();
 
-    const ownedWithInvites = await Promise.all(
-      ownedReservations.map(async (res: any) => {
-        const invites = await Invitation.find({ reservation: res._id })
-          .populate("receiver", "email name")
-          .lean();
+    const reservationIds = ownedReservations.map((r: any) => r._id);
+    const allOwnedInvites = await Invitation.find({
+      reservation: { $in: reservationIds },
+    })
+      .populate("receiver", "email name")
+      .lean();
 
-        return {
-          ...res,
-          id: res._id.toString(),
-          role: "host" as const,
-          invitationDetails: invites.map((i: any) => ({
-            email: i.receiver?.email || i.receiverEmail || "Unknown",
-            name: i.receiver?.name || "Unknown",
-            status: i.status,
-            expiresAt: i.expiresAt?.toISOString(),
-          })),
-        };
-      })
-    );
+    const inviteMap = new Map<string, any[]>();
+    for (const inv of allOwnedInvites) {
+      const key = (inv as any).reservation.toString();
+      if (!inviteMap.has(key)) inviteMap.set(key, []);
+      inviteMap.get(key)!.push(inv);
+    }
 
-    // ✅ Fetch received invitations
+    const ownedWithInvites = ownedReservations.map((res: any) => {
+      const invites = inviteMap.get(res._id.toString()) ?? [];
+      return {
+        ...res,
+        id: res._id.toString(),
+        role: "host" as const,
+        invitationDetails: invites.map((i: any) => ({
+          email: i.receiver?.email || i.receiverEmail || "Unknown",
+          name: i.receiver?.name || "Unknown",
+          status: i.status,
+          expiresAt: i.expiresAt?.toISOString(),
+        })),
+      };
+    });
+
+    // ── 5. Fetch received invitations ───────────────────────────────────────
     const user = await User.findOne({ email: userEmail });
     const receivedInvites = user
       ? await Invitation.find({ receiver: user._id })
@@ -80,8 +124,14 @@ export async function GET(req: Request) {
           .lean()
       : [];
 
+    // Filter out invitations whose reservation end time has already passed
     const invitations = receivedInvites
-      .filter((inv: any) => inv.reservation && inv.sender)
+      .filter((inv: any) => {
+        if (!inv.reservation || !inv.sender) return false;
+        const endMs = getEndTimestamp(inv.reservation);
+        if (endMs !== null && now.getTime() >= endMs) return false; // hide expired
+        return true;
+      })
       .map((inv: any) => ({
         ...inv.reservation,
         id: inv.reservation._id.toString(),
@@ -114,15 +164,24 @@ export async function POST(req: Request) {
 
   try {
     await connectDB();
+
+    // Block users under a cancellation penalty
+    const penaltyUser = await User.findOne({ email: session.user.email });
+    if (penaltyUser?.penaltyUntil && new Date(penaltyUser.penaltyUntil) > new Date()) {
+      return NextResponse.json(
+        { error: "penalty", penaltyUntil: penaltyUser.penaltyUntil },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
 
-    // ✅ Parse time safely
     const startH = parseInt(body.startTime?.split(":")[0] ?? "0", 10);
     const endH = parseInt(body.endTime?.split(":")[0] ?? "0", 10);
     const duration = Math.max(1, endH - startH);
 
-    // ✅ Set countdown for sports (1 hour from now)
     const isSports = body.facilityType === "sports";
+    const visibility = session.user.email.endsWith("@kmitl.ac.th") ? "private" : "public";
     const countdownDeadline = isSports
       ? new Date(Date.now() + 60 * 60 * 1000)
       : undefined;
@@ -158,18 +217,21 @@ export async function POST(req: Request) {
       userId: (session.user as { id?: string }).id ?? session.user.email,
       userEmail: session.user.email,
       duration,
-      status: "upcoming",
+      // Sports start as "upcoming" (needs invitee confirmation)
+      // Non-sports start as "confirmed" (immediately confirmed)
+      status: isSports ? "upcoming" : "confirmed",
+      visibility,
       countdownDeadline,
       minPlayers: body.minPlayers || 2,
-      invitees: (rawInvitees ?? []).map((item: string | { email: string }) => ({
-        email: typeof item === "string" ? item : item.email,
-        status: "pending",
-      })),
+      invitees: (rawInvitees ?? []).map(
+        (item: string | { email: string }) => ({
+          email: typeof item === "string" ? item : item.email,
+          status: "pending",
+        })
+      ),
     });
 
-    console.log("✅ Reservation created:", reservation._id);
-
-    // ✅ Send email to host
+    // Send confirmation email to host
     try {
       const hostEmail = session.user.email;
       const hostName = session.user.name || hostEmail;
@@ -179,18 +241,16 @@ export async function POST(req: Request) {
         body.startTime && body.endTime
           ? `${body.startTime} - ${body.endTime}`
           : "TBD";
-
       await sendBookingSubmittedEmail(hostEmail, hostName, sport, date, timeSlot);
-      console.log("✅ Host email sent to", hostEmail);
     } catch (emailErr) {
       console.error("❌ Booking submitted email failed:", emailErr);
     }
 
-    // ✅ CREATE INVITATION DOCUMENTS AND SEND EMAILS TO INVITEES (ONLY FOR SPORTS)
+    // Create invitations and send emails (sports only)
     if (isSports && rawInvitees && rawInvitees.length > 0) {
-      console.log("📧 Creating invitations for", rawInvitees.length, "invitees");
-      
-      const sender = await User.findOne({ email: session.user.email.toLowerCase() });
+      const sender = await User.findOne({
+        email: session.user.email.toLowerCase(),
+      });
       const sportName = body.facilityName || body.facilityType || "Sports";
       const date = body.date || "TBD";
       const timeSlot =
@@ -198,47 +258,54 @@ export async function POST(req: Request) {
           ? `${body.startTime} - ${body.endTime}`
           : "TBD";
 
+      const inviteeEmails = rawInvitees.map((item: string | { email: string }) =>
+        (typeof item === "string" ? item : item.email).toLowerCase()
+      );
+      const receiverUsers = await User.find({
+        email: { $in: inviteeEmails },
+      }).lean();
+      const receiverMap = new Map(
+        (receiverUsers as any[]).map((u) => [u.email, u])
+      );
+
       for (const inviteeItem of rawInvitees) {
-        const inviteeEmail = typeof inviteeItem === "string" ? inviteeItem : inviteeItem.email;
-        console.log(`📧 Processing invitee: ${inviteeEmail}`);
+        const inviteeEmail = (
+          typeof inviteeItem === "string" ? inviteeItem : inviteeItem.email
+        ).toLowerCase();
+        const receiver = receiverMap.get(inviteeEmail) ?? null;
 
         try {
-          // ✅ Find receiver user (may not have account)
-          const receiver = await User.findOne({ email: inviteeEmail.toLowerCase() });
-
-          // ✅ Create invitation document
           const invitation = await Invitation.create({
             sender: sender?._id,
-            ...(receiver ? { receiver: receiver._id } : {}),
-            receiverEmail: inviteeEmail.toLowerCase(),
+            ...(receiver ? { receiver: (receiver as any)._id } : {}),
+            receiverEmail: inviteeEmail,
             reservation: reservation._id,
             status: "pending",
-            expiresAt: new Date(Date.now() + 60 * 60 * 1000), // 1 hour expiry
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000),
           });
-          console.log(`✅ Invitation created for ${inviteeEmail}:`, invitation._id.toString());
 
-          // ✅ Send invitation email
           try {
-            const emailResult = await sendInvitationEmail(
-              inviteeEmail.toLowerCase(),
+            await sendInvitationEmail(
+              inviteeEmail,
               session.user.name || session.user.email,
               sportName,
               invitation._id.toString(),
               date,
               timeSlot
             );
-            console.log(`✅ Invitation email sent to ${inviteeEmail}:`, emailResult);
           } catch (emailErr) {
-            console.error(`❌ Failed to send invitation email to ${inviteeEmail}:`, emailErr);
+            console.error(
+              `Failed to send invitation email to ${inviteeEmail}:`,
+              emailErr
+            );
           }
         } catch (inviteErr) {
-          console.error(`❌ Failed to create invitation for ${inviteeEmail}:`, inviteErr);
+          console.error(
+            `Failed to create invitation for ${inviteeEmail}:`,
+            inviteErr
+          );
         }
       }
-      console.log("📧 Finished creating invitations");
-    } else {
-      if (!isSports) console.log("📧 Not a sports facility - skipping invitations");
-      if (!rawInvitees?.length) console.log("📧 No invitees - skipping invitations");
     }
 
     return NextResponse.json(
@@ -270,7 +337,6 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ message: "ID required" }, { status: 400 });
     }
 
-    // ✅ Verify ownership before delete
     const reservation = await Reservation.findById(id);
     if (reservation?.userEmail !== session.user.email) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
@@ -301,7 +367,6 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ message: "ID required" }, { status: 400 });
     }
 
-    // ✅ Verify ownership
     const reservation = await Reservation.findById(id);
     if (reservation?.userEmail !== session.user.email) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
@@ -314,7 +379,6 @@ export async function PATCH(req: Request) {
       );
     }
 
-    // ✅ Mark as cancelled
     reservation.status = "cancelled";
     reservation.cancelledAt = new Date();
     await reservation.save();
