@@ -106,6 +106,9 @@ const FACILITIES: Facility[] = [
         rooms: [
           { name: "Private meeting room I", access: "public" },
           { name: "Private meeting room II", access: "public" },
+          { name: "Karaoke room 1", access: "public" },
+          { name: "Karaoke room 2", access: "public" },
+          { name: "Karaoke room 3", access: "public" },
         ],
       },
     ],
@@ -190,7 +193,7 @@ const FACILITIES: Facility[] = [
     id: 12, name: "Semester Pass", category: "Membership", type: "membership",
     Icon: Award, location: "Admin Office", open: "09:00 – 16:00",
     desc: "Unlimited access to the gym and swimming pool for one full semester. Includes priority booking for all sports courts.",
-    fee: "990 THB / semester",
+    fee: "499 bath per month",
   },
 ];
 
@@ -464,9 +467,22 @@ function BookingModal({ facility, onClose }: { facility: Facility; onClose: () =
 
   const buildingRooms = (() => {
     if (!facility.buildings) return [];
-    return facility.buildings.flatMap(b => 
+    let rooms = facility.buildings.flatMap(b => 
       isStudent ? b.rooms : b.rooms.filter(r => r.access === "public")
     );
+    // For KLLC, restrict private meeting rooms to KMITL students only
+    if (facility.name === "KLLC" && !isStudent) {
+      rooms = rooms.filter(r => 
+        r.name !== "Private meeting room I" && r.name !== "Private meeting room II"
+      );
+    }
+    // For HM, restrict specific rooms to KMITL students only
+    if (facility.name === "HM" && !isStudent) {
+      rooms = rooms.filter(r => 
+        r.name !== "HM 605 room A" && r.name !== "HM 605 room B" && r.name !== "7th floor space"
+      );
+    }
+    return rooms;
   })();
 
   const requiredInvitees = minP - 1;
