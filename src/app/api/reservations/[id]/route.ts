@@ -53,7 +53,16 @@ export async function PATCH(
     try {
       const user = await User.findOne({ email: session.user.email });
       if (user) {
-        user.penaltyUntil = new Date(Date.now() + TWENTY_FOUR_HOURS);
+        const now = new Date();
+        const currentPenaltyUntil = user.penaltyUntil ? new Date(user.penaltyUntil) : null;
+        
+        // If already has active penalty, extend it by 24 hours. Otherwise, set to 24 hours from now.
+        if (currentPenaltyUntil && currentPenaltyUntil > now) {
+          user.penaltyUntil = new Date(currentPenaltyUntil.getTime() + TWENTY_FOUR_HOURS);
+        } else {
+          user.penaltyUntil = new Date(now.getTime() + TWENTY_FOUR_HOURS);
+        }
+        
         await user.save();
         await sendPenaltyEmail(user.email, user.name, user.penaltyUntil);
       }

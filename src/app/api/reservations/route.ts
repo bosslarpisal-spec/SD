@@ -134,6 +134,24 @@ export async function POST(req: Request) {
     console.log("📤 RECEIVED isSports:", isSports);
     console.log("📤 RECEIVED facilityName:", body.facilityName);
 
+    // ✅ Check daily booking limit (5 reservations per day)
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    const todayReservationCount = await Reservation.countDocuments({
+      userEmail: session.user.email,
+      createdAt: { $gte: today, $lt: tomorrow },
+    });
+
+    if (todayReservationCount >= 5) {
+      return NextResponse.json(
+        { error: "You have reached the daily booking limit of 5 reservations" },
+        { status: 400 }
+      );
+    }
+
     // ✅ Create reservation with correct fields
     const reservation = await Reservation.create({
       ...restBody,
