@@ -399,7 +399,6 @@ function MembershipModal({ facility, onClose }: { facility: Facility; onClose: (
             <li>✓ Automatic for @kmitl.ac.th email accounts</li>
             <li>✓ Discounted fees on sports &amp; gym facilities</li>
             <li>✓ Priority booking up to 7 days in advance</li>
-            <li>✓ Free access to co-working rooms</li>
           </ul>
         </div>
         <button onClick={onClose} className="w-full py-3 text-sm font-bold text-white bg-[#FF7B00] hover:bg-[#e06f00] rounded-xl transition-colors shadow-btn">
