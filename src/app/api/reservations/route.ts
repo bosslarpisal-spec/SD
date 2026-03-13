@@ -182,6 +182,25 @@ export async function POST(req: Request) {
 
     const { invitees: rawInvitees, ...restBody } = body;
 
+    // Check daily booking limit (5 reservations per day)
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    const todayReservationCount = await Reservation.countDocuments({
+      userEmail: session.user.email,
+      createdAt: { $gte: today, $lt: tomorrow },
+    });
+
+    if (todayReservationCount >= 5) {
+      return NextResponse.json(
+        { error: "You have reached the daily booking limit of 5 reservations" },
+        { status: 400 }
+      );
+    }
+
+    // Create reservation
     const reservation = await Reservation.create({
       ...restBody,
       userId: (session.user as { id?: string }).id ?? session.user.email,
@@ -322,43 +341,3 @@ export async function DELETE(req: Request) {
   }
 }
 
-export async function PATCH(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.email) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  try {
-    await connectDB();
-    const { searchParams } = new URL(req.url);
-    const id = searchParams.get("id");
-
-    if (!id) {
-      return NextResponse.json({ message: "ID required" }, { status: 400 });
-    }
-
-    const reservation = await Reservation.findById(id);
-    if (reservation?.userEmail !== session.user.email) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
-    }
-
-    if (reservation.status !== "upcoming") {
-      return NextResponse.json(
-        { message: "Only upcoming reservations can be cancelled" },
-        { status: 400 }
-      );
-    }
-
-    reservation.status = "cancelled";
-    reservation.cancelledAt = new Date();
-    await reservation.save();
-
-    return NextResponse.json({
-      message: "Cancelled",
-      reservation: reservation.toObject(),
-    });
-  } catch (error: any) {
-    console.error("PATCH_RESERVATION_ERROR:", error);
-    return NextResponse.json({ message: error.message }, { status: 500 });
-  }
-}

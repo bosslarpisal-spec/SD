@@ -3,7 +3,7 @@ import mongoose, { Schema, models } from "mongoose";
 
 const InviteeSchema = new Schema({
   email:  { type: String, required: true },
-  status: { type: String, enum: ["pending", "accepted", "declined"], default: "pending" },
+  status: { type: String, enum: ["pending", "accepted", "declined", "expired"], default: "pending" },
 }, { _id: false });
 
 const ReservationSchema = new Schema(

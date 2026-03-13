@@ -181,79 +181,6 @@ function Countdown({ deadline }: { deadline: string }) {
   );
 }
 
-function PendingCountdown({
-  invitationDetails,
-}: {
-  invitationDetails: {
-    email: string;
-    name?: string;
-    status: string;
-    expiresAt?: string;
-  }[];
-}) {
-  const [timeLeft, setTimeLeft] = useState("");
-  const expiresAt = invitationDetails.find((i) => i.expiresAt)?.expiresAt;
-
-  useEffect(() => {
-    if (!expiresAt) return;
-    const tick = () => {
-      const diff = new Date(expiresAt).getTime() - Date.now();
-      if (diff <= 0) {
-        setTimeLeft("Expired");
-        return;
-      }
-      const m = Math.floor((diff % 3600000) / 60000);
-      const s = Math.floor((diff % 60000) / 1000);
-      setTimeLeft(`${m}m ${s}s`);
-    };
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [expiresAt]);
-
-  const total = invitationDetails.length;
-  const accepted = invitationDetails.filter((i) => i.status === "accepted").length;
-  const pending = invitationDetails.filter((i) => i.status === "pending").length;
-  const majority = Math.floor(total / 2) + 1;
-
-  if (total === 0) return null;
-
-  return (
-    <div className="mt-3 pt-3 border-t border-white/[0.07]">
-      <div className="flex items-center justify-between mb-1.5">
-        <p className="text-[10px] font-black text-white/40 uppercase tracking-widest">
-          Waiting for confirmations
-        </p>
-        <div className="flex items-center gap-2">
-          {timeLeft && timeLeft !== "Expired" && (
-            <span className="text-[10px] font-black text-[#FF7B00] flex items-center gap-1">
-              <Timer size={10} /> {timeLeft}
-            </span>
-          )}
-          <span className="text-[10px] font-black text-white/40">
-            {pending} pending
-          </span>
-        </div>
-      </div>
-      <div className="w-full bg-white/[0.08] rounded-full h-1.5 mb-1.5">
-        <div
-          className={`h-1.5 rounded-full transition-all duration-500 ${
-            accepted >= majority ? "bg-green-500" : "bg-[#FF7B00]"
-          }`}
-          style={{ width: `${Math.min(100, (accepted / majority) * 100)}%` }}
-        />
-      </div>
-      <p className="text-[10px] text-white/40 font-semibold">
-        {accepted >= majority
-          ? "✓ Majority accepted — reservation confirmed!"
-          : `${accepted}/${majority} accepted needed${
-              accepted < majority ? ` — need ${majority - accepted} more` : ""
-            }`}
-      </p>
-    </div>
-  );
-}
-
 // ── Auto-removal hook: removes a reservation from state when end time passes ──
 function useAutoRemoveAtEndTime(
   list: Reservation[],
@@ -301,22 +228,10 @@ export default function MyReservationPage() {
     status: string;
   } | null>(null);
   const [cancelling, setCancelling] = useState(false);
-  const [currentUser, setCurrentUser] = useState<{
-    name: string;
-    email: string;
-    id: string;
-  } | null>(null);
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
-    if (session?.user) {
-      setCurrentUser({
-        name: session.user.name ?? "",
-        email: session.user.email ?? "",
-        id: (session.user as any).id ?? "",
-      });
-    }
-  }, [session, status, router]);
+  }, [status, router]);
 
   const fetchReservations = useCallback(async () => {
     setFetching(true);
@@ -405,14 +320,12 @@ export default function MyReservationPage() {
     completed: safeList.filter(
       (r) => r.status === "completed" || r.status === "confirmed"
     ).length,
-    cancelled: safeList.filter((r) => r.status === "cancelled").length,
   };
 
   const tabs = [
     { key: "All", label: "All" },
     { key: "upcoming", label: "Upcoming" },
     { key: "completed", label: "Completed" },
-    { key: "cancelled", label: "Cancelled" },
   ];
 
   const filtered = (() => {
@@ -425,8 +338,6 @@ export default function MyReservationPage() {
       return safeList.filter(
         (r) => r.status === "completed" || r.status === "confirmed"
       );
-    if (active === "cancelled")
-      return safeList.filter((r) => r.status === "cancelled");
     return safeList;
   })();
 
@@ -556,8 +467,7 @@ export default function MyReservationPage() {
                 const accepted = confirmedCount(r);
                 const sportsDone = isSportsConfirmed(r);
                 const displayStatus = getDisplayStatus(r);
-                const isActive =
-                  r.status === "upcoming" || r.status === "active";
+                const isActive = r.status === "upcoming";
 
                 return (
                   <div

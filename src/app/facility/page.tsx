@@ -80,59 +80,57 @@ const FACILITIES: Facility[] = [
     minPlayers: 2, slotNames: TABLE_SLOTS,
   },
   {
-    id: 5, name: "Co-Working A", category: "Co-working", type: "coworking",
+    id: 5, name: "HM", category: "Co-working", type: "coworking",
     Icon: Users, location: "Multiple Buildings", open: "06:00 – 22:00",
     desc: "Enclosed private room for focused group work. Fits up to 6 people.",
     buildings: [
       {
-        name: "ECC Building",
+        name: "HM Building",
         rooms: [
-          { name: "ECC101", access: "public" }, { name: "ECC102", access: "public" },
-          { name: "ECC103", access: "public" }, { name: "ECC104", access: "public" },
-          { name: "ECC105", access: "public" }, { name: "ECC106", access: "public" },
-          { name: "ECC107", access: "private" }, { name: "ECC108", access: "private" },
-          { name: "ECC109", access: "private" }, { name: "ECC110", access: "private" },
-          { name: "ECC111", access: "private" }, { name: "ECC112", access: "private" },
-        ],
-      },
-      {
-        name: "12 Building",
-        rooms: [
-          { name: "12-101", access: "public" }, { name: "12-102", access: "public" },
-          { name: "12-103", access: "public" }, { name: "12-104", access: "public" },
-          { name: "12-105", access: "public" }, { name: "12-106", access: "public" },
-          { name: "12-107", access: "private" }, { name: "12-108", access: "private" },
-          { name: "12-109", access: "private" }, { name: "12-110", access: "private" },
-          { name: "12-111", access: "private" }, { name: "12-112", access: "private" },
+          { name: "3rd floor space", access: "public" },
+          { name: "4th floor space", access: "public" },
+          { name: "HM 605 room A", access: "public" },
+          { name: "HM 605 room B", access: "public" },
+          { name: "7th floor space", access: "public" },
         ],
       },
     ],
   },
   {
-    id: 6, name: "Co-Working B", category: "Co-working", type: "coworking",
+    id: 6, name: "KLLC", category: "Co-working", type: "coworking",
     Icon: Users, location: "Multiple Buildings", open: "06:00 – 22:00",
     desc: "Enclosed private room ideal for presentations. Fits up to 8 people.",
     buildings: [
       {
         name: "KLLC Building",
         rooms: [
-          { name: "KLLC101", access: "public" }, { name: "KLLC102", access: "public" },
-          { name: "KLLC103", access: "public" }, { name: "KLLC104", access: "public" },
-          { name: "KLLC105", access: "public" }, { name: "KLLC106", access: "public" },
-          { name: "KLLC107", access: "private" }, { name: "KLLC108", access: "private" },
-          { name: "KLLC109", access: "private" }, { name: "KLLC110", access: "private" },
-          { name: "KLLC111", access: "private" }, { name: "KLLC112", access: "private" },
+          { name: "Private meeting room I", access: "public" },
+          { name: "Private meeting room II", access: "public" },
+          { name: "Karaoke room 1", access: "public" },
+          { name: "Karaoke room 2", access: "public" },
+          { name: "Karaoke room 3", access: "public" },
         ],
       },
+    ],
+  },
+  {
+    id: 13, name: "ECC", category: "Co-working", type: "coworking",
+    Icon: Users, location: "ECC Building", open: "06:00 – 22:00",
+    desc: "Enclosed private room for collaborative work. Fits up to 6 people.",
+    buildings: [
       {
-        name: "HM Building",
+        name: "ECC Building",
         rooms: [
-          { name: "HM101", access: "public" }, { name: "HM102", access: "public" },
-          { name: "HM103", access: "public" }, { name: "HM104", access: "public" },
-          { name: "HM105", access: "public" }, { name: "HM106", access: "public" },
-          { name: "HM107", access: "private" }, { name: "HM108", access: "private" },
-          { name: "HM109", access: "private" }, { name: "HM110", access: "private" },
-          { name: "HM111", access: "private" }, { name: "HM112", access: "private" },
+          { name: "ECC 308", access: "public" },
+          { name: "ECC 309", access: "public" },
+          { name: "ECC 310", access: "public" },
+          { name: "ECC 408", access: "public" },
+          { name: "ECC 410", access: "public" },
+          { name: "ECC 508", access: "public" },
+          { name: "ECC 608", access: "public" },
+          { name: "ECC 610", access: "public" },
+          { name: "ECC 612", access: "public" },
+          { name: "ECC 708", access: "public" },
         ],
       },
     ],
@@ -195,7 +193,7 @@ const FACILITIES: Facility[] = [
     id: 12, name: "Semester Pass", category: "Membership", type: "membership",
     Icon: Award, location: "Admin Office", open: "09:00 – 16:00",
     desc: "Unlimited access to the gym and swimming pool for one full semester. Includes priority booking for all sports courts.",
-    fee: "990 THB / semester",
+    fee: "499 bath per month",
   },
 ];
 
@@ -304,10 +302,6 @@ function InfoModal({ facility, onClose }: { facility: Facility; onClose: () => v
             <span className="font-semibold text-white/70">Hours</span>
             <span className="text-white/60">{facility.open}</span>
           </div>
-          <div className="flex items-center justify-between text-sm">
-            <span className="font-semibold text-white/70">Walk-in Fee</span>
-            <span className="text-white/60">{facility.fee}</span>
-          </div>
           {facility.studentFee && (
             <div className="flex items-center justify-between text-sm">
               <span className="font-semibold text-[#FF7B00]">Student Rate</span>
@@ -405,7 +399,6 @@ function MembershipModal({ facility, onClose }: { facility: Facility; onClose: (
             <li>✓ Automatic for @kmitl.ac.th email accounts</li>
             <li>✓ Discounted fees on sports &amp; gym facilities</li>
             <li>✓ Priority booking up to 7 days in advance</li>
-            <li>✓ Free access to co-working rooms</li>
           </ul>
         </div>
         <button onClick={onClose} className="w-full py-3 text-sm font-bold text-white bg-[#FF7B00] hover:bg-[#e06f00] rounded-xl transition-colors shadow-btn">
@@ -464,7 +457,6 @@ function BookingModal({ facility, onClose }: { facility: Facility; onClose: () =
   const [loading,          setLoading]          = useState(false);
   const [done,             setDone]             = useState(false);
   const [error,            setError]            = useState("");
-  const [selectedBuilding, setSelectedBuilding] = useState("");
 
   const isSports  = facility.type === "sports";
   const isCanteen = facility.type === "canteen";
@@ -473,10 +465,10 @@ function BookingModal({ facility, onClose }: { facility: Facility; onClose: () =
   const slotNames = facility.slotNames ?? [];
 
   const buildingRooms = (() => {
-    if (!facility.buildings || !selectedBuilding) return [];
-    const bld = facility.buildings.find(b => b.name === selectedBuilding);
-    if (!bld) return [];
-    return isStudent ? bld.rooms : bld.rooms.filter(r => r.access === "public");
+    if (!facility.buildings) return [];
+    return facility.buildings.flatMap(b => 
+      isStudent ? b.rooms : b.rooms.filter(r => r.access === "public")
+    );
   })();
 
   const requiredInvitees = minP - 1;
@@ -530,6 +522,16 @@ function BookingModal({ facility, onClose }: { facility: Facility; onClose: () =
 
   const handleConfirm = async () => {
     if (!canBook) return;
+    // Check if non-KMITL user is trying to book restricted HM rooms
+    if (facility.name === "HM" && !isStudent && (slot === "HM 605 room A" || slot === "HM 605 room B" || slot === "7th floor space")) {
+      setError("This room is only available for @kmitl.ac.th users. Please sign in with your student email or select a different room.");
+      return;
+    }
+    // Check if non-KMITL user is trying to book restricted KLLC rooms
+    if (facility.name === "KLLC" && !isStudent && (slot === "Private meeting room I" || slot === "Private meeting room II")) {
+      setError("This room is only available for @kmitl.ac.th users. Please sign in with your student email or select a different room.");
+      return;
+    }
     setLoading(true);
     setError("");
     try {
@@ -648,7 +650,9 @@ function BookingModal({ facility, onClose }: { facility: Facility; onClose: () =
         {facility.buildings && !isStudent && (
           <div className="bg-[#FF7B00]/10 border border-[#FF7B00]/20 rounded-xl px-4 py-3 mb-5">
             <p className="text-xs font-semibold text-[#FF7B00]">
-              Rooms 101–106 are available to all users. Rooms 107–112 are for students only (@kmitl.ac.th).
+              {facility.name === "HM" && "3rd floor space and 4th floor space are available to all users. HM 605 room A, HM 605 room B, and 7th floor space are for students only (@kmitl.ac.th)."}
+              {facility.name === "KLLC" && "Karaoke room 1, Karaoke room 2, and Karaoke room 3 are available to all users. Private meeting room I and Private meeting room II are for students only (@kmitl.ac.th)."}
+              {facility.name === "ECC" && "All rooms are available to all users."}
             </p>
           </div>
         )}
@@ -673,34 +677,18 @@ function BookingModal({ facility, onClose }: { facility: Facility; onClose: () =
             />
           </div>
 
-          {facility.buildings && (
-            <div>
-              <label className="block text-xs font-semibold text-white/70 mb-1.5">Select Building</label>
-              <select
-                value={selectedBuilding}
-                onChange={e => { setSelectedBuilding(e.target.value); setSlot(""); setStartTime(""); setEndTime(""); }}
-                className="w-full px-3.5 py-3 bg-[#1c1c1c] border border-white/10 rounded-xl text-sm text-white outline-none focus:border-[#FF7B00] transition-all"
-              >
-                <option value="">-- Select Building --</option>
-                {facility.buildings.map(b => (
-                  <option key={b.name} value={b.name}>{b.name}</option>
-                ))}
-              </select>
-            </div>
-          )}
-
           {facility.buildings ? (
             <div>
               <label className="block text-xs font-semibold text-white/70 mb-1.5">
                 Select Room
-                {!isStudent && selectedBuilding && (
+                {!isStudent && (
                   <span className="ml-2 font-normal text-white/30">(Public rooms only)</span>
                 )}
               </label>
               <select
                 value={slot}
                 onChange={e => { setSlot(e.target.value); setStartTime(""); setEndTime(""); }}
-                disabled={!date || !selectedBuilding}
+                disabled={!date}
                 className="w-full px-3.5 py-3 bg-[#1c1c1c] border border-white/10 rounded-xl text-sm text-white outline-none focus:border-[#FF7B00] transition-all disabled:opacity-40"
               >
                 <option value="">-- Select Room --</option>

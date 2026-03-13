@@ -14,15 +14,19 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "facilityId, date and slot are required" }, { status: 400 });
   }
 
-  await connectDB();
+  try {
+    await connectDB();
 
-  const bookings = await Reservation.find({
-    facilityId: Number(facilityId),
-    date,
-    slot,
-    status: { $ne: "cancelled" },
-  }).select("startTime endTime -_id");
+    const bookings = await Reservation.find({
+      facilityId: Number(facilityId),
+      date,
+      slot,
+      status: { $ne: "cancelled" },
+    }).select("startTime endTime -_id");
 
-  // Return array of { startTime, endTime } so the client can check overlap
-  return NextResponse.json(bookings);
+    return NextResponse.json(bookings);
+  } catch (error: any) {
+    console.error("GET /api/reservations/availability error:", error);
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
 }

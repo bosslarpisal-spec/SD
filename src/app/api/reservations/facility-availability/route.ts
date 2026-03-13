@@ -13,20 +13,24 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "facilityId and date are required" }, { status: 400 });
   }
 
-  await connectDB();
+  try {
+    await connectDB();
 
-  const bookings = await Reservation.find({
-    facilityId: Number(facilityId),
-    date,
-    status: { $ne: "cancelled" },
-  }).select("slot startTime endTime -_id");
+    const bookings = await Reservation.find({
+      facilityId: Number(facilityId),
+      date,
+      status: { $ne: "cancelled" },
+    }).select("slot startTime endTime -_id");
 
-  // Group by slot name
-  const grouped: Record<string, { startTime: string; endTime: string }[]> = {};
-  for (const b of bookings) {
-    if (!grouped[b.slot]) grouped[b.slot] = [];
-    grouped[b.slot].push({ startTime: b.startTime, endTime: b.endTime });
+    const grouped: Record<string, { startTime: string; endTime: string }[]> = {};
+    for (const b of bookings) {
+      if (!grouped[b.slot]) grouped[b.slot] = [];
+      grouped[b.slot].push({ startTime: b.startTime, endTime: b.endTime });
+    }
+
+    return NextResponse.json(grouped);
+  } catch (error: any) {
+    console.error("GET /api/reservations/facility-availability error:", error);
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
-
-  return NextResponse.json(grouped);
 }

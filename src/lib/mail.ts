@@ -115,7 +115,6 @@ export async function sendInvitationEmail(
       subject: `🏆 ${senderName} invited you to play ${sport}`,
       html: baseTemplate(content),
     });
-    console.log(`✅ Invitation email sent to ${toEmail}`);
     return { success: true };
   } catch (error) {
     console.error("Invitation email error:", error);
