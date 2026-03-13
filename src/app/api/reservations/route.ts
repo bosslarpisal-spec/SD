@@ -8,8 +8,6 @@ import Invitation from "@/models/Invitation";
 import User from "@/models/User";
 import { sendBookingSubmittedEmail, sendInvitationEmail } from "@/lib/mail";
 
-const FIFTEEN_MIN = 15 * 60 * 1000;
-
 // Helper: parse end time from a reservation into a JS timestamp (Bangkok UTC+7)
 function getEndTimestamp(r: any): number | null {
   // New-style: has endTime field e.g. "17:00"
@@ -37,12 +35,8 @@ export async function GET(req: Request) {
     const now = new Date();
     const userEmail = session.user.email;
 
-    // ── 1. Delete cancelled reservations older than 15 minutes ──────────────
-    await Reservation.deleteMany({
-      userEmail,
-      status: "cancelled",
-      cancelledAt: { $lte: new Date(now.getTime() - FIFTEEN_MIN) },
-    });
+    // ── 1. Delete all cancelled reservations immediately ──────────────────
+    await Reservation.deleteMany({ userEmail, status: "cancelled" });
 
     // ── 2. Auto-complete: upcoming/confirmed reservations whose end time has passed ──
     //    Mark them "completed" so the frontend can show them briefly if needed,

@@ -338,22 +338,7 @@ export default function MyReservationPage() {
           })),
         ];
 
-        setList(combined);
-
-        // Schedule removal for cancelled items (15 min)
-        const now = Date.now();
-        combined
-          .filter((r) => r.status === "cancelled" && r.cancelledAt)
-          .forEach((r) => {
-            const elapsed = now - new Date(r.cancelledAt!).getTime();
-            const remaining = 15 * 60 * 1000 - elapsed;
-            if (remaining > 0) {
-              setTimeout(
-                () => setList((prev) => prev.filter((x) => x._id !== r._id)),
-                remaining
-              );
-            }
-          });
+        setList(combined.filter((r) => r.status !== "cancelled"));
       }
     } catch (err) {
       console.error("Fetch reservations failed:", err);
@@ -379,24 +364,7 @@ export default function MyReservationPage() {
         method: "PATCH",
       });
       if (res.ok) {
-        setList((prev) =>
-          prev.map((r) =>
-            r._id === cancelTarget.id
-              ? {
-                  ...r,
-                  status: "cancelled",
-                  cancelledAt: new Date().toISOString(),
-                }
-              : r
-          )
-        );
-        setTimeout(
-          () =>
-            setList((prev) =>
-              prev.filter((r) => r._id !== cancelTarget.id)
-            ),
-          15 * 60 * 1000
-        );
+        setList((prev) => prev.filter((r) => r._id !== cancelTarget.id));
       }
     } finally {
       setCancelling(false);
@@ -484,11 +452,7 @@ export default function MyReservationPage() {
               Cancel Reservation?
             </h3>
             <p className="text-sm text-white/50 mb-4">
-              This cannot be undone. Your slot will be released.
-              <br />
-              <span className="text-xs text-white/30">
-                The reservation will be removed in 15 minutes.
-              </span>
+              This cannot be undone. Your slot will be released immediately.
             </p>
             {cancelWithinFourHours && (
               <div className="bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3 mb-4 text-left">
@@ -730,7 +694,7 @@ export default function MyReservationPage() {
                           {(r._id || r.id || "").slice(-8).toUpperCase()}
                         </span>
 
-                        {(r.status === "confirmed" || r.status === "upcoming") &&
+                        {(r.status === "confirmed" || r.status === "upcoming" || r.status === "completed") &&
                           displayStatus !== "active" &&
                           isHost && (
                             <button

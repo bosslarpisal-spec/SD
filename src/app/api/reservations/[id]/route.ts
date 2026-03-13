@@ -27,7 +27,7 @@ export async function PATCH(
   if (reservation.userEmail !== session.user.email) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  if (!["upcoming", "confirmed"].includes(reservation.status)) {
+  if (!["upcoming", "confirmed", "completed"].includes(reservation.status)) {
     return NextResponse.json(
       { error: "Cannot cancel a reservation that is not upcoming or confirmed" },
       { status: 400 }
